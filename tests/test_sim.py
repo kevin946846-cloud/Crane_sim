@@ -1,0 +1,125 @@
+"""Simulator tests: safety distance, precedence and release rules, one task per crane, reproducibility."""
+import pytest
+
+from tarm.generators import generate
+from tarm.generators.scenario import Scenario, SeaTask, Truck, TruckJob
+from tarm.geometry import Params, SEA, LAND
+from tarm.metrics import summarize
+from tarm.policies import P1, P3
+from tarm.sim import simulate
+
+P = Params()
+EPS = 1e-6
+
+
+def short(seed, load):
+    return generate(seed, load, warmup_h=1, measure_h=14, tail_h=1)
+
+
+@pytest.fixture(scope="module")
+def runs():
+    sc = short(2, 1.5)
+    return sc, {name: simulate(sc, pol(), log_every=5) for name, pol in (("P1", P1), ("P3", P3))}
+
+
+def test_all_done_and_safety(runs):
+    sc, sims = runs
+    for sim in sims.values():
+        assert sim.n_done == len(sim.tasks) and not sim.deadlock
+        assert sim.min_gap >= P.delta - EPS
+        for _, x1, x2, *_ in sim.log:
+            assert x2 - x1 >= P.delta - EPS
+            assert P.reach(SEA)[0] - EPS <= x1 <= P.reach(SEA)[1] + EPS
+            assert P.reach(LAND)[0] - EPS <= x2 <= P.reach(LAND)[1] + EPS
+
+
+def test_release_precedence_and_information(runs):
+    sc, sims = runs
+    for name, sim in sims.items():
+        T = sim.tasks
+        for tk in T.values():
+            assert tk.dispatch <= tk.pick_start <= tk.drop_start <= tk.end
+            assert tk.pick_start >= tk.release - EPS
+            assert all(T[q].end <= tk.pick_start + EPS for q in tk.preds)
+            assert tk.crane in tk.cranes
+            if tk.kind == "DS":
+                assert tk.pick_start >= tk.agv_arrival - EPS
+            if tk.kind == "LD":
+                assert tk.drop_start >= tk.agv_arrival - EPS
+            if tk.kind in ("GI", "GO"):
+                assert tk.pick_start >= sim.trucks[tk.truck_id].arrival - EPS
+            if tk.kind == "R":
+                assert tk.crane == LAND                       # real-time rules: the seaside YC never helps
+                tr = sim.trucks[tk.truck_id]
+                assert tk.dispatch >= (tr.arrival if name == "P1" else tr.gate_in) - EPS
+        starts = [T[i].pick_start for i in sim.sea_order]
+        assert starts == sorted(starts)                        # fixed seaside order
+        assert all(T[i].crane == SEA for i in sim.sea_order)
+
+
+def test_one_task_at_a_time(runs):
+    sc, sims = runs
+    for sim in sims.values():
+        for v in (SEA, LAND):
+            iv = sorted((t.dispatch, t.end) for t in sim.tasks.values() if t.crane == v)
+            assert all(a[1] <= b[0] + EPS for a, b in zip(iv, iv[1:]))
+
+
+def test_pre_rehandles_only_in_case_2(runs):
+    sc, sims = runs
+    m1, m3 = summarize(sims["P1"]), summarize(sims["P3"])
+    assert m1["rehandles"]["before_arrival"] == 0
+    assert m3["rehandles"]["before_arrival"] > 0
+    assert m1["trucks"]["n"] == m3["trucks"]["n"] > 0
+
+
+def test_reproducible_and_common_random_numbers():
+    sc = short(5, 1.0)
+    a, b = simulate(sc, P1()), simulate(sc, P1())
+    assert summarize(a) == summarize(b)
+    c = simulate(sc, P3())
+    assert all(a.tasks[i].lam1 == c.tasks[i].lam1 and a.tasks[i].lam2 == c.tasks[i].lam2 for i in a.tasks)
+
+
+def test_seaside_crane_waits_for_handling_landside_crane():
+    """DS to bay 20 while the landside crane picks a GO box at bay 18: the seaside crane stops 3 bays short,
+    waits until the pick is over, then pushes the landside crane away (seaside priority)."""
+    g, d = 18, 20
+    sea = [SeaTask("S1", "DS", d, "C1", 0.0, 0.0, 600.0, 0.0)]
+    trucks = [Truck("T1", 0.0, 0.0, 0.0, 0.0, [TruckJob("T1-1", "GO", g, [])])]
+    sc = Scenario(0, 1.0, 3600.0, 0.0, 0, 0, sea, trucks, {"1": 2.0, "2": 39.0}, 3600.0)
+    sim = simulate(sc, P1(), sigma=0.0, sea_plan="nominal", log_every=1)
+    ds, go = sim.tasks["S1"], sim.tasks["T1-1"]
+    hb, ha = P.handling["block"], P.handling["agv"]
+    assert go.pick_start == pytest.approx((39 - g) * P.t_hat, abs=2)          # landside crane not held up
+    pick_end = go.pick_start + hb[0]
+    assert ds.pick_start == pytest.approx(2 * P.t_hat, abs=2)
+    assert ds.pick_start + ha[0] + d * P.t_hat < pick_end - 10                  # it would have been early
+    assert ds.drop_start >= pick_end - EPS
+    assert ds.drop_start == pytest.approx(pick_end + (d - g + P.delta) * P.t_hat, abs=3)   # (g-3) -> d after it
+    assert ds.t_wait >= 20
+    assert sim.min_gap >= P.delta - EPS
+    blocked = [x1 for t, x1, x2, *_ in sim.log if go.pick_start + 5 < t < pick_end - 1]
+    assert blocked and max(blocked) <= g - P.delta + EPS
+
+
+def test_starved_landside_crane_gets_right_of_way():
+    """A GI box for bay 1 needs the seaside crane at -2 or below. With seaside work back to back the
+    landside crane would wait for the whole burst; anti-starvation lets it in after age_s."""
+    sea = [SeaTask(f"S{i}", "DS" if i % 2 else "LD", 6, "C1", 0.0, 30.0 + 150.0 * i, 630.0 + 150.0 * i,
+                   30.0 + 150.0 * i) for i in range(40)]
+    trucks = [Truck("T1", 0.0, 0.0, 60.0, 60.0, [TruckJob("T1-1", "GI", 1, [])])]
+    sc = Scenario(0, 1.0, 4 * 3600.0, 0.0, 0, 0, sea, trucks, {"1": 2.0, "2": 39.0}, 4 * 3600.0)
+    sim = simulate(sc, P1(), sigma=0.0, age_s=180.0)
+    gi = sim.tasks["T1-1"]
+    last_sea = max(sim.tasks[i].end for i in sim.sea_order)
+    assert sim.n_aged >= 1
+    assert gi.end < last_sea - 1800                                               # not after the burst
+    assert sim.min_gap >= P.delta - EPS
+
+
+def test_handling_noise_has_mean_one():
+    sc = short(9, 1.0)
+    sim = simulate(sc, P1())
+    f = [t.lam1 / t.lam1_plan for t in sim.tasks.values()] + [t.lam2 / t.lam2_plan for t in sim.tasks.values()]
+    assert sum(f) / len(f) == pytest.approx(1.0, abs=0.04)

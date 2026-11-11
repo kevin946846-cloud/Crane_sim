@@ -31,13 +31,15 @@ class Params:
     delta: int = 3              # minimum centre distance between the two cranes (2 empty bays)
     rail_min: int = -3          # crane 1 can park beyond the seaside exchange
     rail_max: int = 44          # crane 2 can park beyond the landside exchange
-    # handling time (seconds) by end type: (pick, drop). Calibrated so that the median task duration of
-    # DS, LD, GI, GO and rehandles matches the data medians (t_hat fixed), then rounded to 5 s. Covers
-    # hoisting over rows/tiers, sensing and remote intervention, which the bay-only travel model omits.
+    # expected handling time (seconds) by end type: (pick, drop). Calibrated (tools/calibrate_handling.py)
+    # so that, under the baseline rule P1 at load 1.0, the mean crane time per task type
+    # (empty trip + pick + loaded travel + drop) matches the terminal mean for DS, LD, GI, GO and GO
+    # rehandles, then rounded to 5 s. Covers trolley moves, hoisting over rows/tiers, locking, sensing
+    # and remote intervention, which the bay-only travel model omits.
     handling: dict = field(default_factory=lambda: {
-        "block": (75.0, 70.0),
-        "agv": (75.0, 75.0),
-        "truck": (125.0, 120.0),
+        "block": (75.0, 60.0),
+        "agv": (50.0, 30.0),
+        "truck": (95.0, 115.0),
     })
 
     def reach(self, v: int) -> tuple[float, float]:

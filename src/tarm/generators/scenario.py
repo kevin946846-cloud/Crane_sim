@@ -15,11 +15,12 @@ from pathlib import Path
 
 import numpy as np
 
-from .sampling import draw_q, median_q, pick
+from .sampling import draw_q, draw_copula, median_q, pick
 
 DEFAULT_PARAMS = Path(__file__).resolve().parents[3] / "params" / "virtual_v1.json"
 SLOTS = 40
 L_MAX = 1.5          # highest load level; lower loads thin this stream
+PRE_DAYS = 20        # seaside history generated before t = 0
 
 
 def load_params(path: str | Path | None = None) -> dict:
@@ -67,6 +68,7 @@ class Scenario:
     sea_tasks: list
     trucks: list
     crane_start: dict
+    measure_s: float = 0.0           # statistics window = [warmup_s, warmup_s + measure_s)
 
     def summary(self) -> dict:
         jobs = [j for t in self.trucks for j in t.jobs]
@@ -94,8 +96,9 @@ def _sea(rng: np.random.Generator, P: dict, horizon: float) -> list[SeaTask]:
     ds_lag = median_q(S["ds_agv_after_qc_s"])
     ld_lead = median_q(S["ld_lead_before_qc_s"])
     p_blk = C["block_share_of_call"]
-    # calls from two days before the start, so vessels are already being worked at t = 0
-    t, calls = -2 * 86400.0, []
+    # calls from PRE_DAYS before the start: vessels are already being worked at t = 0 and the berth queue
+    # has settled (with berth utilisation near 0.95 it needs about a week to forget the empty start)
+    t, calls = -PRE_DAYS * 86400.0, []
     mean_ia = float(np.mean(draw_q(rng, C["interarrival_h"], 20000)))
     scale = (24.0 / C["per_day"]) / mean_ia           # keep the parameter file's call rate
     while t < horizon + 6 * 3600:
@@ -104,13 +107,19 @@ def _sea(rng: np.random.Generator, P: dict, horizon: float) -> list[SeaTask]:
     # per-call volumes: quantile shape, scaled so the mean matches the parameter file
     k_ds = C["n_ds_mean"] / float(np.mean(np.maximum(0, draw_q(rng, C["n_ds"], 20000)))) * S["yc_per_qc"]["DS"]
     k_ld = C["n_ld_mean"] / float(np.mean(np.maximum(0, draw_q(rng, C["n_ld"], 20000)))) * S["yc_per_qc"]["LD"]
+    berth_free = [-np.inf] * int(C.get("berths", 3))   # a vessel that finds all berths busy waits
     tasks: list[SeaTask] = []
     n = 0
-    for ci, atb in enumerate(calls):
+    for ci, t_req in enumerate(calls):
+        bi = int(np.argmin(berth_free))
+        atb = max(t_req, berth_free[bi])
         ws = atb + max(0.0, float(draw_q(rng, C["atb_to_work_start_h"]))) * 3600
-        dur = max(2.0, float(draw_q(rng, C["qc_work_hours"]))) * 3600
-        n_ds_call = max(0.0, float(draw_q(rng, C["n_ds"]))) * k_ds
-        n_ld_call = max(0.0, float(draw_q(rng, C["n_ld"]))) * k_ld
+        # volume and work span of the call are drawn jointly: big calls are worked longer
+        n_ds_q, n_ld_q, span_h = draw_copula(rng, [C["n_ds"], C["n_ld"], C["work_span_h"]], C["spearman_ds_ld_work"])
+        dur = max(2.0, span_h) * 3600
+        berth_free[bi] = ws + dur + max(0.0, float(draw_q(rng, C["work_end_to_atd_h"]))) * 3600
+        n_ds_call = max(0.0, n_ds_q) * k_ds
+        n_ld_call = max(0.0, n_ld_q) * k_ld
         n_ds = int(rng.binomial(int(round(n_ds_call)), p_blk))
         n_ld = int(rng.binomial(int(round(n_ld_call)), p_blk))
         if n_ds + n_ld == 0:
@@ -200,4 +209,4 @@ def generate(seed: int, load: float = 1.0, params: dict | None = None, warmup_h:
     sea = _sea(sea_rng, P, horizon)
     trucks = _trucks(truck_rng, P, horizon, load, start_dow, start_hour)
     return Scenario(seed, load, horizon, warmup_h * 3600, start_dow, start_hour, sea, trucks,
-                    crane_start={"1": 2.0, "2": 39.0})
+                    crane_start={"1": 2.0, "2": 39.0}, measure_s=measure_h * 3600)

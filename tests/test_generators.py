@@ -58,6 +58,8 @@ def test_rates_match_parameters_over_many_seeds():
     sea_expected = C["per_day"] * C["block_share_of_call"] * (
         C["n_ds_mean"] * S["yc_per_qc"]["DS"] + C["n_ld_mean"] * S["yc_per_qc"]["LD"])
     sea_day = np.mean([len(s.sea_tasks) for s in scen]) / days
+    # berths are shared (3) and nearly full, so the berth queue keeps the realised rate a little below the
+    # call rate times volume; the tolerance covers that and the large seed-to-seed spread of vessel work
     assert sea_day == pytest.approx(sea_expected, rel=0.12)
 
 

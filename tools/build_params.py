@@ -73,7 +73,7 @@ def main(src: Path, dst: Path):
             "per_day": rate(C["n_per_89d"] / days),
             "interarrival_h": pq(C["interarrival_h"]),
             "atb_to_work_start_h": pq(C["atb_to_work_start_h"]),
-            "qc_work_hours": pq(Q["qc_work_hours"]),
+            "qc_work_hours": pq(Q["qc_work_hours"]),          # per QC; not used by the generator since v1.1
             "type_switches": pq(Q["type_switches_per_qc_call"]),
             "n_ds": pq(C["n_ds"]), "n_ld": pq(C["n_ld"]),
             "n_ds_mean": rate(C["n_ds_mean"]), "n_ld_mean": rate(C["n_ld_mean"]),
@@ -99,6 +99,32 @@ def main(src: Path, dst: Path):
             "travel_min": {"dist": "triangular", "low": 4.0, "mode": 5.5, "high": 8.0},   # team decision: pure gate->block 4-8 min
         },
     }
+    # added 2026-11-11 (separate stream, so the values above stay as they were): span of a call's QC work
+    # (first QC start to last QC end) drawn jointly with the call's volume
+    global rng
+    rng = np.random.default_rng(SEED + 1)
+    P["calls"]["work_span_h"] = pq(C["work_span_h"])
+    r = np.array(C["spearman_ds_ld_work"], float)
+    off = np.triu(rng.normal(0, 0.02, r.shape), 1)
+    r = np.clip(np.round(r + off + off.T, 2), -0.95, 0.95)
+    np.fill_diagonal(r, 1.0)
+    assert np.all(np.linalg.eigvalsh(2 * np.sin(np.pi * r / 6)) > 0)
+    P["calls"]["spearman_ds_ld_work"] = r.tolist()
+    # added 2026-11-11: berth capacity (vessels worked at the same time) and work end -> departure
+    rng = np.random.default_rng(SEED + 2)
+    P["calls"]["berths"] = len([k for k in C["berth_share"] if k.startswith("B") and k[1:].isdigit()])
+    P["calls"]["work_end_to_atd_h"] = pq(C["work_end_to_atd_h"])
+    # independent perturbations can push the berth utilisation (calls/day x berth hours / berths) to 1 or
+    # above, where the berth queue has no steady state. Rescale the virtual work span so that the
+    # utilisation stays at the original level times a small factor.
+    pos_mean = lambda q: float(np.mean(np.maximum(0.0, q)))
+    berths = P["calls"]["berths"]
+    rho = C["n_per_89d"] / days * pos_mean(C["berth_hours"]) / 24 / berths
+    rho_v = rho * math.exp(rng.normal(0, 0.01))
+    hours_v = rho_v * 24 * berths / P["calls"]["per_day"]
+    span_target = hours_v - pos_mean(P["calls"]["atb_to_work_start_h"]) - pos_mean(P["calls"]["work_end_to_atd_h"])
+    f = span_target / pos_mean(P["calls"]["work_span_h"])
+    P["calls"]["work_span_h"] = [round(x * f, 2) for x in P["calls"]["work_span_h"]]
     dst.parent.mkdir(parents=True, exist_ok=True)
     dst.write_text(json.dumps(P, ensure_ascii=False, indent=1), encoding="utf-8")
     print("written", dst)

@@ -1,0 +1,92 @@
+"""Performance measures of one simulation run, over the statistics window (warm-up excluded).
+
+Trucks are counted if they arrive at the block inside the window; seaside tasks if their planned
+earliest start a lies inside it; crane times are the parts of the window spent in each state.
+  dwell    = truck leaves (last handover task ends) - block arrival
+  service  = sum over its handover tasks (GI/GO) of (end - pick start)
+  wait     = dwell - service: time the truck stands at the block while nothing is done for it
+  late     = seaside pick start after the window end b
+  agv_wait = DS: pick start - AGV arrival; LD: drop start - AGV arrival
+"""
+from __future__ import annotations
+
+import numpy as np
+
+from .geometry import SEA, LAND
+
+
+def _stats(x) -> dict:
+    x = np.asarray(x, float)
+    if x.size == 0:
+        return {"n": 0}
+    return {"n": int(x.size), "mean": float(x.mean()), "std": float(x.std(ddof=1)) if x.size > 1 else 0.0,
+            "p50": float(np.percentile(x, 50)), "p90": float(np.percentile(x, 90)),
+            "p95": float(np.percentile(x, 95)), "max": float(x.max())}
+
+
+def summarize(sim) -> dict:
+    w0, w1 = sim.window
+    T = sim.tasks
+    trucks = [tr for tr in sim.trucks.values() if w0 <= tr.arrival < w1]
+    rows = []
+    for tr in trucks:
+        if tr.done is None:
+            continue
+        service = sum(T[i].end - T[i].pick_start for i in tr.tasks)
+        has_go = any(T[i].kind == "GO" for i in tr.tasks)
+        rows.append((tr.done - tr.arrival, tr.done - tr.arrival - service, bool(tr.rehandles), has_go))
+    dwell = [r[0] for r in rows]
+    wait = [r[1] for r in rows]
+    out = {
+        "policy": sim.policy.name, "seed": sim.sc.seed, "load": sim.sc.load,
+        "complete": sim.n_done == len(T), "deadlock": sim.deadlock, "end_h": sim.t / 3600,
+        "min_gap": sim.min_gap,
+        "trucks": {
+            "n": len(trucks), "unfinished": sum(tr.done is None for tr in trucks),
+            "dwell_s": _stats(dwell), "wait_s": _stats(wait),
+            "dwell_rh_s": _stats([r[0] for r in rows if r[2]]),
+            "dwell_go_no_rh_s": _stats([r[0] for r in rows if r[3] and not r[2]]),
+            "dwell_gi_only_s": _stats([r[0] for r in rows if not r[3]]),
+            "sum_dwell_h": float(sum(dwell) / 3600),
+        },
+    }
+    sea = [tk for tk in T.values() if tk.kind in ("DS", "LD") and w0 <= tk.a < w1]
+    late = [max(0.0, tk.pick_start - tk.b) for tk in sea if tk.pick_start is not None]
+    agv = [(tk.pick_start if tk.kind == "DS" else tk.drop_start) - tk.agv_arrival for tk in sea
+           if tk.end is not None]
+    out["sea"] = {"n": len(sea), "late_n": int(sum(x > 1e-6 for x in late)), "late_sum_s": float(sum(late)),
+                  "late_s": _stats([x for x in late if x > 1e-6]), "agv_wait_s": _stats(agv)}
+    span = w1 - w0
+    cr = {}
+    for v, name in ((SEA, "sea_yc"), (LAND, "land_yc")):
+        c = sim.cranes[v]
+        busy = c.acc["empty_move"] + c.acc["loaded_move"] + c.acc["wait"] + c.acc["handling"]
+        done_here = [tk for tk in T.values() if tk.crane == v and tk.pick_start is not None and w0 <= tk.pick_start < w1]
+        cr[name] = {"util": busy / span, "work": (busy - c.acc["wait"]) / span,
+                    **{k: c.acc[k] / span for k in c.acc},
+                    "empty_bays": c.bays["empty"], "loaded_bays": c.bays["loaded"],
+                    "tasks": {k: sum(tk.kind == k for tk in done_here) for k in ("DS", "LD", "GI", "GO", "R")}}
+    out["cranes"] = cr
+    rh = [tk for tk in T.values() if tk.kind == "R" and w0 <= sim.trucks[tk.truck_id].arrival < w1]
+    out["rehandles"] = {
+        "n": len(rh),
+        "by_sea_yc": sum(tk.crane == SEA for tk in rh),
+        "before_arrival": sum(tk.end is not None and tk.end <= sim.trucks[tk.truck_id].arrival for tk in rh),
+    }
+    out["engine"] = {"ticks": sim.ticks, "jumps": sim.jumps}
+    return out
+
+
+def flat(m: dict) -> dict:
+    """One-line summary for tables."""
+    t, s, c = m["trucks"], m["sea"], m["cranes"]
+    return {
+        "policy": m["policy"], "seed": m["seed"], "load": m["load"], "complete": m["complete"],
+        "trucks": t["n"], "dwell_mean_min": t["dwell_s"].get("mean", np.nan) / 60,
+        "dwell_p95_min": t["dwell_s"].get("p95", np.nan) / 60, "wait_mean_min": t["wait_s"].get("mean", np.nan) / 60,
+        "dwell_rh_mean_min": t["dwell_rh_s"].get("mean", np.nan) / 60,
+        "sea_late_n": s["late_n"], "sea_late_sum_min": s["late_sum_s"] / 60,
+        "agv_wait_mean_s": s["agv_wait_s"].get("mean", np.nan),
+        "util_sea": c["sea_yc"]["util"], "util_land": c["land_yc"]["util"],
+        "rh_pre": m["rehandles"]["before_arrival"], "rh_n": m["rehandles"]["n"], "min_gap": m["min_gap"],
+    }
