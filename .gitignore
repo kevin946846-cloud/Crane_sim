@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+*.egg-info/
+# never commit raw or record-level terminal data
+data/
+private/
+*.parquet
+results/
