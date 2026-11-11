@@ -1,0 +1,80 @@
+"""Tests for the scenario generator: reproducibility, common random numbers, and fit to the parameters."""
+import numpy as np
+import pytest
+
+from tarm.generators import generate, load_params
+
+P = load_params()
+
+
+def test_same_seed_same_scenario():
+    a, b = generate(7, 1.0), generate(7, 1.0)
+    assert a.summary() == b.summary()
+    assert a.sea_tasks[:5] == b.sea_tasks[:5] and a.trucks[:5] == b.trucks[:5]
+    assert generate(8, 1.0).summary() != a.summary()
+
+
+def test_seaside_independent_of_load_and_trucks_nested():
+    s10, s125, s15 = (generate(3, l) for l in (1.0, 1.25, 1.5))
+    assert s10.sea_tasks == s125.sea_tasks == s15.sea_tasks
+    g10 = {round(t.gate_in, 6) for t in s10.trucks}
+    g125 = {round(t.gate_in, 6) for t in s125.trucks}
+    g15 = {round(t.gate_in, 6) for t in s15.trucks}
+    assert g10 <= g125 <= g15 and len(g10) < len(g125) < len(g15)
+    with pytest.raises(ValueError):
+        generate(3, 1.6)
+
+
+def test_task_fields_are_valid():
+    s = generate(11, 1.5)
+    W = P["sea"]["window_W_s"]
+    sd = P["sea"]["agv_noise_sd_s"]
+    spec = P["trucks"]["travel_min"]
+    for t in s.sea_tasks:
+        assert t.kind in ("DS", "LD") and 1 <= t.bay <= 40
+        assert t.b - t.a == pytest.approx(W)
+        assert abs(t.agv_arrival - t.a) <= 3 * sd + 1e-9
+        assert 0 <= t.a < s.horizon_s
+    for tr in s.trucks:
+        assert spec["low"] * 60 <= tr.travel_s <= spec["high"] * 60
+        assert tr.arrival == pytest.approx(tr.gate_in + tr.travel_s)
+        assert tr.jobs
+        for j in tr.jobs:
+            assert 1 <= j.bay <= 40
+            assert j.kind == "GO" or not j.rehandles
+            assert all(fb == j.bay and 1 <= tb <= 40 for fb, tb in j.rehandles)
+
+
+def test_rates_match_parameters_over_many_seeds():
+    seeds = range(40)
+    scen = [generate(s, 1.0) for s in seeds]
+    days = scen[0].horizon_s / 86400
+    TR = P["trucks"]
+    expected = sum(TR["block_visits_per_day"] * 7 * TR["dow_share"][str((h // 24) % 7)] * TR["hour_share"][str(h % 24)]
+                   for h in range(int(scen[0].horizon_s // 3600)))          # starts Monday 00:00
+    trucks = np.mean([len(s.trucks) for s in scen])
+    assert trucks == pytest.approx(expected, rel=0.04)
+    C, S = P["calls"], P["sea"]
+    sea_expected = C["per_day"] * C["block_share_of_call"] * (
+        C["n_ds_mean"] * S["yc_per_qc"]["DS"] + C["n_ld_mean"] * S["yc_per_qc"]["LD"])
+    sea_day = np.mean([len(s.sea_tasks) for s in scen]) / days
+    assert sea_day == pytest.approx(sea_expected, rel=0.12)
+
+
+def test_rehandle_distribution_matches_parameters():
+    go = [j for s in range(30) for t in generate(s, 1.5).trucks for j in t.jobs if j.kind == "GO"]
+    share = P["rehandle"]["go_rh_cnt_share"]
+    p0 = share["0"]
+    mean = sum(int(k) * v for k, v in share.items())
+    assert np.mean([len(j.rehandles) == 0 for j in go]) == pytest.approx(p0, abs=0.03)
+    assert np.mean([len(j.rehandles) for j in go]) == pytest.approx(mean, rel=0.05)
+
+
+def test_gate_hour_profile_follows_parameters():
+    hours = np.zeros(24)
+    for s in range(30):
+        sc = generate(s, 1.5)
+        for t in sc.trucks:
+            hours[int(t.gate_in // 3600) % 24] += 1
+    target = np.array([P["trucks"]["hour_share"].get(str(h), 0) for h in range(24)])
+    assert np.corrcoef(hours / hours.sum(), target)[0, 1] > 0.9

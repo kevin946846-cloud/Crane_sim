@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""Build the virtual parameter file (params/virtual_v1.json) from a PRIVATE basis of terminal aggregates.
+
+The basis (quantiles p1..p99, shares and rates aggregated from the operator's records) is never committed.
+This script perturbs every value before writing it, so the repository only holds virtual parameters:
+  quantile arrays  x common factor exp(N(0, 0.05)) x smoothed point noise, re-sorted
+  shares           log-normal noise (sd 0.10), renormalised
+  rates            x exp(N(0, 0.04))
+The representative block is the average block (terminal totals / 23 blocks).
+
+usage: python tools/build_params.py PRIVATE_BASIS.json params/virtual_v1.json
+"""
+import json
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+
+SEED = 20261111
+rng = np.random.default_rng(SEED)
+N_BLOCKS = 23
+SLOTS_SRC, SLOTS = 43, 40
+
+
+def pq(q, sd=0.05):
+    q = np.asarray(q["q"] if isinstance(q, dict) else q, float)
+    f = math.exp(rng.normal(0, sd))
+    eps = np.convolve(rng.normal(0, sd / 2, len(q)), np.ones(9) / 9, mode="same")
+    out = np.where(q >= 0, q * f * np.exp(eps), q / f * np.exp(-eps))
+    return [round(float(x), 2) for x in np.sort(out)]
+
+
+def ps(d, sd=0.10, keyf=str):
+    keys = [k for k, v in d.items() if v > 0 and k.lstrip("-").isdigit() or (v > 0 and not k.lstrip("-").isdigit() and keyf is str)]
+    p = np.array([d[k] for k in keys], float) * np.exp(rng.normal(0, sd, len(keys)))
+    p = p / p.sum()
+    return {keyf(k): round(float(x), 6) for k, x in zip(keys, p)}
+
+
+def rate(x, sd=0.04):
+    return round(float(x) * math.exp(rng.normal(0, sd)), 4)
+
+
+def slots40(share):
+    """Rescale a 43-slot share to the virtual 40-slot block."""
+    out = {}
+    for k, v in share.items():
+        if not k.isdigit():
+            continue
+        s = min(SLOTS, max(1, round(int(k) * SLOTS / SLOTS_SRC)))
+        out[str(s)] = out.get(str(s), 0.0) + v
+    return out
+
+
+def main(src: Path, dst: Path):
+    B = json.loads(src.read_text(encoding="utf-8"))
+    C, Q, Y, VL, TR = B["calls"], B["qc"], B["yc"], B["vessel_link"], B["trucks"]
+    days = B["meta"]["days"]
+    shift = {}
+    for k, v in Y["slot_shift_share"]["AH:GO"].items():
+        s = round(int(k) * SLOTS / SLOTS_SRC)
+        shift[str(s)] = shift.get(str(s), 0.0) + v
+    P = {
+        "meta": {
+            "version": "virtual_v1",
+            "note": "Virtual parameters: aggregated from operator records, then perturbed. Not real terminal values.",
+            "quantiles": "p1..p99 (99 values); draws interpolate between them",
+            "block": "average block of the terminal (totals / 23)",
+            "slots": SLOTS,
+        },
+        "calls": {
+            "per_day": rate(C["n_per_89d"] / days),
+            "interarrival_h": pq(C["interarrival_h"]),
+            "atb_to_work_start_h": pq(C["atb_to_work_start_h"]),
+            "qc_work_hours": pq(Q["qc_work_hours"]),
+            "type_switches": pq(Q["type_switches_per_qc_call"]),
+            "n_ds": pq(C["n_ds"]), "n_ld": pq(C["n_ld"]),
+            "n_ds_mean": rate(C["n_ds_mean"]), "n_ld_mean": rate(C["n_ld_mean"]),
+            "block_share_of_call": round(1 / N_BLOCKS, 6),
+        },
+        "sea": {
+            "ds_agv_after_qc_s": pq(VL["ds_vehicle_arrival_after_qc_end_s"]),
+            "ld_lead_before_qc_s": pq(VL["ld_lead_before_qc_start_s"]),
+            "yc_per_qc": {k: round(min(1.0, float(v)), 4) for k, v in VL["yc_per_qc"].items()},   # share of QC boxes moved by a YC
+            "window_W_s": 600,                 # team decision 2026-11-11
+            "agv_noise_sd_s": 90,              # assumption: actual AGV arrival = planned + N(0, sd), cut at 3 sd
+        },
+        "slots": {k: ps(slots40(Y["slot_share"][k])) for k in ("DS", "LD", "GI", "GO")},
+        "rehandle": {
+            "go_rh_cnt_share": ps({k: v for k, v in Y["rh_cnt_share"]["GO"].items() if int(k) <= 6}),
+            "go_shift_share": ps({k: v for k, v in shift.items() if abs(int(k)) <= 10}),
+        },
+        "trucks": {
+            "block_visits_per_day": rate(TR["block_visits_per_89d"] / days / N_BLOCKS),
+            "combo_share": ps(TR["block_visit_combo_share"], keyf=str),
+            "hour_share": ps({k: v for k, v in TR["gate_hour_share"].items() if k.isdigit()}),
+            "dow_share": ps({k: v for k, v in TR["gate_dow_share"].items() if k.isdigit()}),   # 0 = Monday
+            "travel_min": {"dist": "triangular", "low": 4.0, "mode": 5.5, "high": 8.0},   # team decision: pure gate->block 4-8 min
+        },
+    }
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    dst.write_text(json.dumps(P, ensure_ascii=False, indent=1), encoding="utf-8")
+    print("written", dst)
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]), Path(sys.argv[2]))

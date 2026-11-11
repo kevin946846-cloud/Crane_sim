@@ -20,7 +20,7 @@ def test_duration_and_kinds():
     ds = make_task("ds", "DS", 5, P)
     assert (ds.l1, ds.l2) == (SEA_IO, 5)
     r = make_task("r", "R", 12, P, to_bay=13)
-    assert r.h(P) == pytest.approx(40 + 6 + 35)
+    assert r.h(P) == pytest.approx(P.handling["block"][0] + P.t_hat + P.handling["block"][1])
     with pytest.raises(ValueError):
         make_task("r", "R", 12, P)
 

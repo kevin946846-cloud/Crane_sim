@@ -1,0 +1,203 @@
+"""Scenario generator: everything one simulation run needs, drawn from the virtual parameters.
+
+Time is in seconds from the simulation start (t = 0, a Monday 00:00 unless ``start_dow``/``start_hour``
+say otherwise). Random streams are split so that
+  * the seaside stream does not depend on the truck load level or the policy, and
+  * truck arrivals are nested across load levels: the trucks of load 1.0 are a subset of load 1.25,
+    which are a subset of load 1.5 (thinning of one stream generated at the highest load).
+The same seed therefore gives every policy and every load the same seaside work and comparable trucks.
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field, asdict
+from pathlib import Path
+
+import numpy as np
+
+from .sampling import draw_q, median_q, pick
+
+DEFAULT_PARAMS = Path(__file__).resolve().parents[3] / "params" / "virtual_v1.json"
+SLOTS = 40
+L_MAX = 1.5          # highest load level; lower loads thin this stream
+
+
+def load_params(path: str | Path | None = None) -> dict:
+    return json.loads(Path(path or DEFAULT_PARAMS).read_text(encoding="utf-8"))
+
+
+@dataclass
+class SeaTask:
+    id: str
+    kind: str            # DS or LD
+    bay: int
+    call_id: str
+    qc_time: float       # when the QC handles this box (DS: QC done, LD: QC needs it)
+    a: float             # planned AGV arrival at the block = earliest start of the YC task
+    b: float             # latest start (a + W)
+    agv_arrival: float   # realised AGV arrival in the simulation
+
+
+@dataclass
+class TruckJob:
+    id: str
+    kind: str                        # GI or GO
+    bay: int
+    rehandles: list = field(default_factory=list)   # GO only: [(from_bay, to_bay), ...], top first
+
+
+@dataclass
+class Truck:
+    id: str
+    gate_in: float
+    travel_s: float
+    arrival: float                   # realised block arrival = gate_in + travel
+    expected_arrival: float          # what a plan can know at gate-in = gate_in + mean travel
+    jobs: list = field(default_factory=list)
+
+
+@dataclass
+class Scenario:
+    seed: int
+    load: float
+    horizon_s: float
+    warmup_s: float
+    start_dow: int
+    start_hour: int
+    sea_tasks: list
+    trucks: list
+    crane_start: dict
+
+    def summary(self) -> dict:
+        jobs = [j for t in self.trucks for j in t.jobs]
+        go = [j for j in jobs if j.kind == "GO"]
+        days = self.horizon_s / 86400
+        return {
+            "seed": self.seed, "load": self.load, "horizon_h": self.horizon_s / 3600,
+            "sea_tasks": len(self.sea_tasks), "sea_per_day": round(len(self.sea_tasks) / days, 1),
+            "DS": sum(t.kind == "DS" for t in self.sea_tasks), "LD": sum(t.kind == "LD" for t in self.sea_tasks),
+            "trucks": len(self.trucks), "trucks_per_day": round(len(self.trucks) / days, 1),
+            "GI": sum(j.kind == "GI" for j in jobs), "GO": len(go),
+            "rehandles": sum(len(j.rehandles) for j in go),
+            "go_with_rehandle": round(np.mean([len(j.rehandles) > 0 for j in go]), 3) if go else 0.0,
+        }
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+# ---------------------------------------------------------------- seaside -------------------------------------
+def _sea(rng: np.random.Generator, P: dict, horizon: float) -> list[SeaTask]:
+    C, S = P["calls"], P["sea"]
+    W = float(S["window_W_s"])
+    sd = float(S["agv_noise_sd_s"])
+    ds_lag = median_q(S["ds_agv_after_qc_s"])
+    ld_lead = median_q(S["ld_lead_before_qc_s"])
+    p_blk = C["block_share_of_call"]
+    # calls from two days before the start, so vessels are already being worked at t = 0
+    t, calls = -2 * 86400.0, []
+    mean_ia = float(np.mean(draw_q(rng, C["interarrival_h"], 20000)))
+    scale = (24.0 / C["per_day"]) / mean_ia           # keep the parameter file's call rate
+    while t < horizon + 6 * 3600:
+        t += max(0.1, float(draw_q(rng, C["interarrival_h"]))) * scale * 3600
+        calls.append(t)
+    # per-call volumes: quantile shape, scaled so the mean matches the parameter file
+    k_ds = C["n_ds_mean"] / float(np.mean(np.maximum(0, draw_q(rng, C["n_ds"], 20000)))) * S["yc_per_qc"]["DS"]
+    k_ld = C["n_ld_mean"] / float(np.mean(np.maximum(0, draw_q(rng, C["n_ld"], 20000)))) * S["yc_per_qc"]["LD"]
+    tasks: list[SeaTask] = []
+    n = 0
+    for ci, atb in enumerate(calls):
+        ws = atb + max(0.0, float(draw_q(rng, C["atb_to_work_start_h"]))) * 3600
+        dur = max(2.0, float(draw_q(rng, C["qc_work_hours"]))) * 3600
+        n_ds_call = max(0.0, float(draw_q(rng, C["n_ds"]))) * k_ds
+        n_ld_call = max(0.0, float(draw_q(rng, C["n_ld"]))) * k_ld
+        n_ds = int(rng.binomial(int(round(n_ds_call)), p_blk))
+        n_ld = int(rng.binomial(int(round(n_ld_call)), p_blk))
+        if n_ds + n_ld == 0:
+            continue
+        # QC sequence: alternating discharge / load runs (bay by bay), number of switches drawn
+        s = int(np.clip(round(float(draw_q(rng, C["type_switches"]))), 0, 9)) if n_ds and n_ld else 0
+        runs = s + 1
+        kinds = ["DS" if i % 2 == 0 else "LD" for i in range(runs)] if n_ds else ["LD"]
+        ds_runs = max(1, sum(k == "DS" for k in kinds))
+        ld_runs = max(1, sum(k == "LD" for k in kinds))
+        ds_split = rng.multinomial(n_ds, np.ones(ds_runs) / ds_runs) if n_ds else []
+        ld_split = rng.multinomial(n_ld, np.ones(ld_runs) / ld_runs) if n_ld else []
+        seq = []
+        di = li = 0
+        for k in kinds:
+            if k == "DS":
+                seq += ["DS"] * int(ds_split[di]); di += 1
+            else:
+                seq += ["LD"] * int(ld_split[li]); li += 1
+        times = ws + np.sort(rng.uniform(0, dur, len(seq)))
+        for kind, qt in zip(seq, times):
+            bay = pick(rng, P["slots"][kind])
+            a = qt + ds_lag if kind == "DS" else qt - ld_lead
+            noise = float(np.clip(rng.normal(0, sd), -3 * sd, 3 * sd)) if sd > 0 else 0.0
+            n += 1
+            tasks.append(SeaTask(f"S{n:05d}", kind, int(bay), f"C{ci + 1:03d}", float(qt), float(a), float(a + W),
+                                 float(a + noise)))
+    tasks = [t for t in tasks if 0 <= t.a < horizon]
+    tasks.sort(key=lambda x: x.a)
+    return tasks
+
+
+# ---------------------------------------------------------------- trucks --------------------------------------
+def _travel(rng, spec):
+    return float(rng.triangular(spec["low"], spec["mode"], spec["high"])) * 60.0
+
+
+def _trucks(rng: np.random.Generator, P: dict, horizon: float, load: float, start_dow: int, start_hour: int) -> list[Truck]:
+    TR, R = P["trucks"], P["rehandle"]
+    hour = {int(k): v for k, v in TR["hour_share"].items()}
+    dow = {int(k): v for k, v in TR["dow_share"].items()}
+    spec = TR["travel_min"]
+    mean_travel = (spec["low"] + spec["mode"] + spec["high"]) / 3 * 60.0
+    per_day = TR["block_visits_per_day"]
+    trucks: list[Truck] = []
+    n = 0
+    n_hours = int(np.ceil(horizon / 3600))
+    for hi in range(n_hours):
+        abs_h = start_hour + hi
+        d = (start_dow + abs_h // 24) % 7
+        lam = per_day * L_MAX * 7 * dow.get(d, 1 / 7) * hour.get(abs_h % 24, 1 / 24)
+        k = rng.poisson(lam)
+        for t0 in np.sort(rng.uniform(0, 3600, k)):
+            u = rng.random()                         # thinning key: nested trucks across loads
+            gate = hi * 3600 + float(t0)
+            travel = _travel(rng, spec)
+            combo = pick(rng, TR["combo_share"], cast=str)
+            gi, go = combo.split("+")
+            jobs = []
+            for kind, cnt in (("GI", int(gi[:-2])), ("GO", int(go[:-2]))):
+                for _ in range(cnt):
+                    bay = int(pick(rng, P["slots"][kind]))
+                    reh = []
+                    if kind == "GO":
+                        for _r in range(int(pick(rng, R["go_rh_cnt_share"]))):
+                            to = int(np.clip(bay + int(pick(rng, R["go_shift_share"])), 1, SLOTS))
+                            reh.append((bay, to))
+                    jobs.append((kind, bay, reh))
+            if u >= load / L_MAX or gate >= horizon:
+                continue
+            n += 1
+            tid = f"T{n:05d}"
+            trucks.append(Truck(tid, gate, travel, gate + travel, gate + mean_travel,
+                                [TruckJob(f"{tid}-{i + 1}", kind, bay, reh) for i, (kind, bay, reh) in enumerate(jobs)]))
+    return trucks
+
+
+# ---------------------------------------------------------------- public ---------------------------------------
+def generate(seed: int, load: float = 1.0, params: dict | None = None, warmup_h: float = 4.0,
+             measure_h: float = 48.0, tail_h: float = 2.0, start_dow: int = 0, start_hour: int = 0) -> Scenario:
+    """Draw one scenario. ``load`` scales the truck arrival rate (1.0 = parameter file level, max 1.5)."""
+    if not 0 < load <= L_MAX:
+        raise ValueError(f"load must be in (0, {L_MAX}]")
+    P = params or load_params()
+    horizon = (warmup_h + measure_h + tail_h) * 3600
+    sea_rng, truck_rng = (np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(2))
+    sea = _sea(sea_rng, P, horizon)
+    trucks = _trucks(truck_rng, P, horizon, load, start_dow, start_hour)
+    return Scenario(seed, load, horizon, warmup_h * 3600, start_dow, start_hour, sea, trucks,
+                    crane_start={"1": 2.0, "2": 39.0})
