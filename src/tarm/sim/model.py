@@ -71,7 +71,7 @@ def _noise(seed: int, tid: str, sigma: float) -> tuple[float, float]:
     return float(f[0]), float(f[1])
 
 
-def build(scenario, p: Params | None = None, sigma: float = SIGMA, sea_plan="edd"):
+def build(scenario, p: Params | None = None, sigma: float = SIGMA, sea_plan="mpetd"):
     """Return (tasks by id, trucks by id, seaside order) for a scenario.
 
     sigma: log-normal spread of pick/drop times; the factors have mean 1, so the planned handling times

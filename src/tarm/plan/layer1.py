@@ -36,9 +36,103 @@ def sea_plan_edd(scenario, p: Params | None = None) -> dict:
     return out
 
 
+def _forward(order, a_crane, h, l1, l2, pos, free, t_hat):
+    """Earliest starts for a fixed order on one crane: S_k = max(a_k, previous end + empty trip)."""
+    S = {}
+    for i in order:
+        S[i] = max(a_crane[i], free + abs(pos - l1[i]) * t_hat)
+        free, pos = S[i] + h[i], l2[i]
+    return S, pos, free
+
+
+_CACHE: dict = {}
+
+
+def _key(scenario, p, *args):
+    sig = tuple((s.id, round(s.a, 3), s.bay, s.kind) for s in scenario.sea_tasks)
+    return (scenario.seed, hash(sig), repr(p), args)
+
+
+def sea_plan_mpetd(scenario, p: Params | None = None, chunk_h: float = 4.0, swap_window_s: float = 1800.0,
+                   solver: str = "SCIP", time_limit_s: float = 10.0, rho: float = 100.0, stats: list | None = None):
+    """Cached wrapper: the seaside plan depends only on the seaside work, so every load and policy of a
+    seed reuses one plan (common random numbers even if a solve hits its time limit)."""
+    p = p or Params()
+    key = _key(scenario, p, chunk_h, swap_window_s, solver, time_limit_s, rho)
+    if key not in _CACHE or stats is not None:
+        st = []
+        _CACHE[key] = (_sea_plan_mpetd(scenario, p, chunk_h, swap_window_s, solver, time_limit_s, rho, st), st)
+    plan, st = _CACHE[key]
+    if stats is not None:
+        stats.extend(st)
+    return plan
+
+
+def _sea_plan_mpetd(scenario, p, chunk_h, swap_window_s, solver, time_limit_s, rho, stats):
+    """Layer 1 with MP-ETD: one seaside crane, tasks in 4-hour chunks solved one after another.
+
+    Objective per chunk: sum of (S - a) (AGV waiting against the nominal time) + rho * lateness beyond the
+    window. Tasks of the same vessel call keep their QC order; tasks of different calls may change places
+    if their nominal times are at most ``swap_window_s`` apart. The EDD order is the starting solution and
+    is kept whenever the solver does not beat it within the time limit. ``stats`` (a list) receives one
+    record per chunk.
+    """
+    from ..model import Instance, MTask, solve, objective_of
+    from ..geometry import SEA
+    p = p or Params()
+    tasks = sorted(scenario.sea_tasks, key=lambda x: x.a)
+    geo = {s.id: make_task(s.id, s.kind, s.bay, p) for s in tasks}
+    lead = {i: _lead(t, p) for i, t in geo.items()}
+    a_c = {s.id: s.a - lead[s.id] for s in tasks}
+    W = {s.id: s.b - s.a for s in tasks}
+    h = {i: t.h(p) for i, t in geo.items()}
+    l1 = {i: t.l1 for i, t in geo.items()}
+    l2 = {i: t.l2 for i, t in geo.items()}
+    call = {s.id: s.call_id for s in tasks}
+    rank = {s.id: k for k, s in enumerate(tasks)}
+    pos, free = float(scenario.crane_start["1"]), 0.0
+    S_all = {}
+    chunks = []
+    for s in tasks:
+        if not chunks or s.a >= chunks[-1][0] + chunk_h * 3600:
+            chunks.append((s.a, []))
+        chunks[-1][1].append(s.id)
+    for c0, ids in chunks:
+        edd = list(ids)
+        S_edd, pos_e, free_e = _forward(edd, a_c, h, l1, l2, pos, free, p.t_hat)
+        mt = [MTask(i, l1[i], l2[i], geo[i].lam1, geo[i].lam2, (SEA,), a=a_c[i], b=a_c[i] + W[i], w_start=1.0,
+                    rank=rank[i]) for i in ids]
+        free_pairs = {frozenset((i, j)) for x, i in enumerate(ids) for j in ids[x + 1:]
+                      if call[i] != call[j] and abs(a_c[i] - a_c[j]) <= swap_window_s}
+        inst = Instance(mt, {SEA: (pos, free)}, p, free_pairs=free_pairs, rho=rho)
+        obj_edd = objective_of(inst, S_edd)
+        order, S, used = edd, S_edd, "edd"
+        sol = None
+        if free_pairs:
+            sol = solve(inst, solver, time_limit_s, plus=True, hint={i: (SEA, S_edd[i]) for i in ids})
+            if sol.ok:
+                o = sol.order[SEA]
+                S_o, _, _ = _forward(o, a_c, h, l1, l2, pos, free, p.t_hat)
+                if objective_of(inst, S_o) < obj_edd - 1e-6:
+                    order, S, used = o, S_o, "mpetd"
+        S_all.update(S)
+        last = order[-1]
+        pos, free = l2[last], S[last] + h[last]
+        if stats is not None:
+            stats.append({"chunk_start_h": c0 / 3600, "n": len(ids), "free_pairs": len(free_pairs), "used": used,
+                          "obj_edd": obj_edd, "obj": objective_of(inst, S),
+                          "status": sol.status if sol else "no_swaps", "solve_s": sol.solve_s if sol else 0.0,
+                          "bound": sol.bound if sol else None})
+    out = {}
+    for s in tasks:
+        a = S_all[s.id] + lead[s.id]
+        out[s.id] = (a, a + W[s.id], a + (s.agv_arrival - s.a))
+    return out
+
+
 def sea_plan_nominal(scenario, p: Params | None = None) -> dict:
     """No capacity check: the generator's nominal windows (for tests and comparison)."""
     return {s.id: (s.a, s.b, s.agv_arrival) for s in scenario.sea_tasks}
 
 
-SEA_PLANS = {"edd": sea_plan_edd, "nominal": sea_plan_nominal}
+SEA_PLANS = {"edd": sea_plan_edd, "mpetd": sea_plan_mpetd, "nominal": sea_plan_nominal}

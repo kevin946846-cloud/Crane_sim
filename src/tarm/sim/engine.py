@@ -73,7 +73,7 @@ class Policy:
 
 class Simulator:
     def __init__(self, scenario, policy: Policy, params: Params | None = None, sigma: float = SIGMA,
-                 sea_plan="edd", dt: float = 1.0, tail_cap_h: float = 12.0, log_every: float | None = None,
+                 sea_plan="mpetd", dt: float = 1.0, tail_cap_h: float = 12.0, log_every: float | None = None,
                  age_s: float = 180.0):
         self.sc = scenario
         self.p = params or Params()

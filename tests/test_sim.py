@@ -65,9 +65,9 @@ def test_one_task_at_a_time(runs):
             assert all(a[1] <= b[0] + EPS for a, b in zip(iv, iv[1:]))
 
 
-def test_pre_rehandles_only_in_case_2(runs):
-    sc, sims = runs
-    m1, m3 = summarize(sims["P1"]), summarize(sims["P3"])
+def test_pre_rehandles_only_in_case_2():
+    sc = short(2, 0.75)                      # light load: the landside crane has idle time for pre-rehandles
+    m1, m3 = summarize(simulate(sc, P1())), summarize(simulate(sc, P3()))
     assert m1["rehandles"]["before_arrival"] == 0
     assert m3["rehandles"]["before_arrival"] > 0
     assert m1["trucks"]["n"] == m3["trucks"]["n"] > 0
