@@ -90,6 +90,19 @@ def summarize(sim) -> dict:
                     "overdue_share": float(np.mean([tk.pick_start > tk.b for tk in b])) if b else 0.0}
     out["background"] = bg
     out["engine"] = {"ticks": sim.ticks, "jumps": sim.jumps, "aged": sim.n_aged}
+    st = getattr(sim.policy, "stats", None)
+    if st is not None:                       # rolling-horizon planner
+        solved = [x for x in st if x["status"] != "skipped"]
+        ts = [x["solve_s"] for x in solved]
+        out["planner"] = {
+            "plans": len(st), "solved": len(solved), "skipped": len(st) - len(solved),
+            "optimal_share": float(np.mean([x["status"] == "optimal" for x in solved])) if solved else 0.0,
+            "fallbacks": int(getattr(sim.policy, "n_fallback", 0)),
+            "solve_mean_s": float(np.mean(ts)) if ts else 0.0, "solve_max_s": float(max(ts)) if ts else 0.0,
+            "tasks_mean": float(np.mean([x["n"] for x in solved])) if solved else 0.0,
+            "tasks_max": int(max(x["n"] for x in solved)) if solved else 0,
+            "overflow_plans": sum(x.get("overflow_trucks", 0) > 0 for x in solved),
+        }
     return out
 
 
@@ -110,4 +123,10 @@ def flat(m: dict) -> dict:
         "bg_delay_land_min": m["background"]["land_yc"]["delay_s"].get("mean", np.nan) / 60,
         "bg_overdue_land": m["background"]["land_yc"]["overdue_share"],
         "rh_pre": m["rehandles"]["before_arrival"], "rh_n": m["rehandles"]["n"], "min_gap": m["min_gap"],
+        "rh_by_sea": m["rehandles"]["by_sea_yc"],
+        "plans": m.get("planner", {}).get("solved", 0),
+        "solve_mean_s": m.get("planner", {}).get("solve_mean_s", 0.0),
+        "solve_max_s": m.get("planner", {}).get("solve_max_s", 0.0),
+        "optimal_share": m.get("planner", {}).get("optimal_share", np.nan),
+        "fallbacks": m.get("planner", {}).get("fallbacks", 0),
     }

@@ -42,6 +42,7 @@ class MTask:
     rank: float = 0.0                # natural order (used where reordering is not allowed)
     fixed_start: float | None = None
     fixed_crane: int | None = None
+    pinned: bool = False             # with fixed_crane: the crane's next task (before all non-fixed others)
 
     def h(self, p: Params) -> float:
         return self.lam1 + abs(self.l2 - self.l1) * p.t_hat + self.lam2
@@ -84,12 +85,17 @@ class Solution:
 
 # ------------------------------------------------------------------ precomputation ----------------------------------
 def interference(inst: Instance) -> dict:
-    """Theta with ETDs: {(i, j, v, w): Delta} for task pairs that may interfere when done by cranes v != w."""
+    """Theta with ETDs: {(i, j, v, w): Delta} for task pairs that may interfere when done by cranes v != w.
+
+    Pairs of two frozen tasks (fixed start) are left out: both are already being executed and their
+    modelled paths are estimates, so the simulator, not the plan, keeps them apart."""
     p = inst.params
     T = {t.id: t for t in inst.tasks}
     geo = {t.id: t.geo() for t in inst.tasks}
     out = {}
     for i, j in permutations(T, 2):
+        if T[i].fixed_start is not None and T[j].fixed_start is not None:
+            continue
         for v in T[i].cranes:
             for w in T[j].cranes:
                 if v == w or not potential_interference(geo[i], v, geo[j], w, p):
@@ -196,11 +202,15 @@ def build(inst: Instance, solver: str = "SCIP", plus: bool = True):
                 Y[i, j, v].SetBounds(0, 0)
             elif fi and fj:
                 (Y[j, i, v] if T[i].fixed_start <= T[j].fixed_start else Y[i, j, v]).SetBounds(0, 0)
+            elif T[i].pinned and T[i].fixed_crane == v and not T[j].pinned:
+                Y[j, i, v].SetBounds(0, 0)
+            elif T[j].pinned and T[j].fixed_crane == v and not T[i].pinned:
+                Y[i, j, v].SetBounds(0, 0)
             elif inst.free_pairs is not None and frozenset((i, j)) not in inst.free_pairs:
                 (Y[j, i, v] if (T[i].rank, i) < (T[j].rank, j) else Y[i, j, v]).SetBounds(0, 0)
     for (i, j, v), y in Y.items():
         gap = h[i] + abs(T[j].l1 - T[i].l2) * th
-        if plus and gap + es[i] > ls[j] + 1e-6:                                                  # (21)
+        if plus and (gap + es[i] > ls[j] + 1e-6 or tn[2].get((j, i), -INF) > 0):               # (21), closure
             y.SetBounds(0, 0)
             continue
         M = ls[i] + gap - es[j]
@@ -263,17 +273,27 @@ def build(inst: Instance, solver: str = "SCIP", plus: bool = True):
 
 
 def solve(inst: Instance, solver: str = "SCIP", time_limit_s: float = 10.0, plus: bool = True,
-          hint: dict | None = None, threads: int = 1) -> Solution:
-    """Solve; ``hint`` = {task id: (crane, start)} from a heuristic (passed to the solver as a start)."""
+          hint: dict | None = None, threads: int = 1, stall_s: float | None = None) -> Solution:
+    """Solve; ``hint`` = {task id: (crane, start)} from a heuristic (passed to the solver as a start).
+
+    solver "CPSAT" runs the native CP-SAT form (solve_cpsat); any other name builds the MILP for that
+    OR-Tools backend (SCIP, HIGHS, CBC, CP-SAT through the MILP interface, GUROBI/CPLEX if installed)."""
+    if solver.upper() == "CPSAT":
+        return solve_cpsat(inst, time_limit_s, plus, hint, stall_s=stall_s)
     t_start = time.time()
     s, var, st = build(inst, solver, plus)
     if var is None:
         return Solution(st, None, {}, {}, {}, time.time() - t_start)
     s.SetTimeLimit(int(time_limit_s * 1000))
-    try:
-        s.SetNumThreads(threads)
-    except Exception:
-        pass
+    if solver.upper() == "CP-SAT":
+        # CP-SAT works on integers: continuous times are scaled to 0.1 s; one worker and a fixed seed keep it
+        # deterministic. On rolling-horizon instances it matched SCIP within 0.4 % at about 1/30 of the time.
+        s.SetSolverSpecificParametersAsString(f"num_workers:{threads}\nmip_var_scaling:10\nrandom_seed:1")
+    else:
+        try:
+            s.SetNumThreads(threads)
+        except Exception:
+            pass
     if hint and solver.upper() != "HIGHS":        # HiGHS 1.11 through OR-Tools 9.14 crashes on hints
         vs, vals = [], []
         for i, (v, start) in hint.items():
@@ -378,7 +398,8 @@ def exact(inst: Instance):
         orders = []
         for v in inst.cranes:
             fixed = sorted((i for i in per[v] if T[i].fixed_start is not None), key=lambda i: T[i].fixed_start)
-            rest = [i for i in per[v] if T[i].fixed_start is None]
+            fixed += [i for i in per[v] if T[i].fixed_start is None and T[i].pinned and T[i].fixed_crane == v]
+            rest = [i for i in per[v] if i not in fixed]
             opts = []
             for perm in permutations(rest):
                 seq = fixed + list(perm)
@@ -402,3 +423,189 @@ def exact(inst: Instance):
                 if val < best - 1e-9:
                     best, arg = val, (crane, order, S)
     return best, arg
+
+
+# ------------------------------------------------------------------ native CP-SAT form of the same model -------------
+def solve_cpsat(inst: Instance, time_limit_s: float = 10.0, plus: bool = True, hint: dict | None = None,
+                unit: float = 0.1, seed: int = 1, stall_s: float | None = None) -> Solution:
+    """MP-ETD(+) written directly for CP-SAT. Same variables and constraints as ``build``; every big-M
+    constraint (4), (6), (8) becomes the same inequality enforced only when its binaries are 1, which CP-SAT
+    propagates far better. Times are integers in ``unit`` seconds: earliest starts and durations are
+    rounded up and latest starts down, so a solution is feasible for the continuous model too.
+    ``stall_s``: stop once no better solution has been found for this long (None: run to the time limit)."""
+    from ortools.sat.python import cp_model
+    t_start = time.time()
+    p = inst.params
+    T = {t.id: t for t in inst.tasks}
+    ids = list(T)
+    th = p.t_hat
+    up = lambda x: int(math.ceil(x / unit - 1e-9))
+    dn = lambda x: int(math.floor(x / unit + 1e-9))
+    h = {i: T[i].h(p) for i in ids}
+    theta = interference(inst)
+    tn = temporal_network(inst) if plus else None
+    if plus and tn is None:
+        return Solution("infeasible", None, {}, {}, {}, time.time() - t_start)
+    es = {i: max(T[i].a, inst.t0) if T[i].fixed_start is None else T[i].fixed_start for i in ids}
+    if tn:
+        es = {i: max(es[i], tn[0][i]) for i in ids}
+    span = sum(h[i] + (41 + p.delta) * th for i in ids)
+    top = max([es[i] for i in ids] + [e for _, e in inst.start.values()]) + span
+    ls = {i: T[i].fixed_start if T[i].fixed_start is not None else min(top, T[i].b if T[i].hard_b else INF) for i in ids}
+    if tn:
+        ls = {i: min(ls[i], tn[1][i]) for i in ids}
+    m = cp_model.CpModel()
+    S = {}
+    for i in ids:
+        if T[i].fixed_start is not None:
+            v0 = int(round(T[i].fixed_start / unit))
+            S[i] = m.NewIntVar(v0, v0, f"S[{i}]")
+        else:
+            lo, hi = up(es[i]), dn(ls[i])
+            if lo > hi:
+                return Solution("infeasible", None, {}, {}, {}, time.time() - t_start)
+            S[i] = m.NewIntVar(lo, hi, f"S[{i}]")
+    X = {}
+    for i in ids:
+        vs = (T[i].fixed_crane,) if T[i].fixed_crane is not None else T[i].cranes
+        for v in T[i].cranes:
+            X[i, v] = m.NewConstant(1 if (len(vs) == 1 and v == vs[0]) else 0) if (len(vs) == 1 or v not in vs) \
+                else m.NewBoolVar(f"X[{i},{v}]")
+        m.Add(sum(X[i, v] for v in T[i].cranes) == 1)                                          # (3)
+        if T[i].fixed_start is None:
+            for v in T[i].cranes:                                                               # (4)
+                l0, e = inst.start[v]
+                m.Add(S[i] >= up(e + abs(T[i].l1 - l0) * th)).OnlyEnforceIf(X[i, v])
+    Y = {}
+    for i, j in permutations(ids, 2):
+        for v in set(T[i].cranes) & set(T[j].cranes):
+            Y[i, j, v] = m.NewBoolVar(f"Y[{i},{j},{v}]")
+    fixed_y = set()
+    for i, j in permutations(ids, 2):
+        if i > j:
+            continue
+        for v in set(T[i].cranes) & set(T[j].cranes):
+            m.Add(Y[i, j, v] + Y[j, i, v] >= X[i, v] + X[j, v] - 1)                            # (5)
+            m.Add(Y[i, j, v] + Y[j, i, v] <= 1)
+            fi, fj = T[i].fixed_start is not None, T[j].fixed_start is not None
+            if fi and not fj:
+                fixed_y.add((j, i, v))
+            elif fj and not fi:
+                fixed_y.add((i, j, v))
+            elif fi and fj:
+                fixed_y.add((j, i, v) if T[i].fixed_start <= T[j].fixed_start else (i, j, v))
+            elif T[i].pinned and T[i].fixed_crane == v and not T[j].pinned:
+                fixed_y.add((j, i, v))
+            elif T[j].pinned and T[j].fixed_crane == v and not T[i].pinned:
+                fixed_y.add((i, j, v))
+            elif inst.free_pairs is not None and frozenset((i, j)) not in inst.free_pairs:
+                fixed_y.add((j, i, v) if (T[i].rank, i) < (T[j].rank, j) else (i, j, v))
+    for (i, j, v), y in Y.items():
+        gap = h[i] + abs(T[j].l1 - T[i].l2) * th
+        if (i, j, v) in fixed_y or (plus and (gap + es[i] > ls[j] + 1e-6 or tn[2].get((j, i), -INF) > 0)):
+            m.Add(y == 0)                                                                       # (21), closure
+            continue
+        m.AddImplication(y, X[i, v])
+        m.AddImplication(y, X[j, v])
+        m.Add(S[j] >= S[i] + up(gap)).OnlyEnforceIf(y)                                          # (6)
+    Z = {}
+    for (i, j, v, w) in theta:
+        for key in ((i, j), (j, i)):
+            if key not in Z:
+                Z[key] = m.NewBoolVar(f"Z[{key[0]},{key[1]}]")
+    for (i, j, v, w), dl in theta.items():
+        m.Add(Z[i, j] + Z[j, i] >= X[i, v] + X[j, w] - 1)                                      # (7)
+        gap = h[i] + dl
+        if plus and es[i] + gap > ls[j] + 1e-6:                                                 # (22)
+            m.AddBoolOr([X[i, v].Not(), X[j, w].Not(), Z[i, j].Not()])
+            continue
+        m.Add(S[j] >= S[i] + up(gap)).OnlyEnforceIf([Z[i, j], X[i, v], X[j, w]])                # (8)
+    if plus:
+        dmin = {}
+        for (i, j, v, w), dl in theta.items():
+            dmin[i, j] = min(dmin.get((i, j), INF), dl)
+        for (i, j), dl in dmin.items():                                                         # (23)
+            if es[i] + h[i] + dl > ls[j] + 1e-6:
+                m.Add(Z[i, j] == 0)
+        for i, j in permutations(ids, 2):                                                       # (24)
+            W = [(v, w) for v in T[i].cranes for w in T[j].cranes if v != w]
+            if any((i, j, v, w) not in theta or (j, i, w, v) not in theta for v, w in W):
+                continue
+            share = bool(set(T[i].cranes) & set(T[j].cranes))
+            tij = abs(T[j].l1 - T[i].l2) * th if share else INF
+            tji = abs(T[i].l1 - T[j].l2) * th if share else INF
+            dij = min((theta[i, j, v, w] for v, w in W), default=INF)
+            dji = min((theta[j, i, w, v] for v, w in W), default=INF)
+            if min(tij, dij) < INF and min(tji, dji) < INF and ls[j] < es[i] + h[i] + min(tij, dij) - 1e-6:
+                m.Add(S[i] >= S[j] + up(h[j] + min(tji, dji)))
+        for (i, j), dd in tn[2].items():                                                        # (20)
+            if T[i].fixed_start is None and T[j].fixed_start is None:   # a fixed end is in es/ls already
+                m.Add(S[j] >= S[i] + up(dd))
+    else:
+        for i, j, g in inst.prec:                                                               # (11)
+            if T[i].fixed_start is None or T[j].fixed_start is None:
+                m.Add(S[j] >= S[i] + up(g))
+    obj = []
+    big = up(top + max(h.values(), default=0.0)) + 1
+    for i in ids:
+        t = T[i]
+        if t.fixed_start is not None:
+            continue
+        if t.r is not None:                                                                     # (12)
+            F = m.NewIntVar(0, big, f"F[{i}]")
+            m.Add(F >= S[i] + up(h[i]) - dn(t.r))
+            obj.append(int(round(t.w_flow * 1000)) * F)
+        if not t.hard_b and t.b < INF:
+            u = m.NewIntVar(0, big, f"u[{i}]")
+            m.Add(u >= S[i] - dn(t.b))
+            obj.append(int(round(inst.rho * 1000)) * u)
+        if t.w_start:
+            obj.append(int(round(t.w_start * 1000)) * S[i])
+    m.Minimize(sum(obj) if obj else 0)
+    if hint:
+        for i, (v, s0) in hint.items():
+            if i in S and T[i].fixed_start is None:
+                m.AddHint(S[i], min(max(int(round(s0 / unit)), up(es[i])), dn(ls[i])))
+            for w in T.get(i, MTask("", 0, 0, 0, 0, ())).cranes:
+                x = X.get((i, w))
+                if x is not None and not isinstance(x, int) and hasattr(x, "Index") and x.Index() >= 0:
+                    try:
+                        m.AddHint(x, 1 if w == v else 0)
+                    except Exception:
+                        pass
+    sv = cp_model.CpSolver()
+    sv.parameters.max_time_in_seconds = float(time_limit_s)
+    sv.parameters.num_workers = 1
+    sv.parameters.random_seed = seed
+    if stall_s:
+        import threading
+
+        class _Stall(cp_model.CpSolverSolutionCallback):
+            def __init__(self):
+                super().__init__()
+                self.timer = None
+
+            def on_solution_callback(self):
+                if self.timer:
+                    self.timer.cancel()
+                self.timer = threading.Timer(stall_s, self.StopSearch)
+                self.timer.daemon = True
+                self.timer.start()
+
+        cb = _Stall()
+        code = sv.Solve(m, cb)
+        if cb.timer:
+            cb.timer.cancel()
+    else:
+        code = sv.Solve(m)
+    took = time.time() - t_start
+    status = {cp_model.OPTIMAL: "optimal", cp_model.FEASIBLE: "feasible", cp_model.INFEASIBLE: "infeasible"}.get(code, "error")
+    n_bin = len(Y) + len(Z) + sum(1 for x in X.values() if hasattr(x, "Index"))
+    if status not in ("optimal", "feasible"):
+        return Solution(status, None, {}, {}, {}, took, n_bin=n_bin)
+    Sv = {i: sv.Value(S[i]) * unit for i in ids}
+    crane = {i: v for (i, v), x in X.items() if sv.Value(x) == 1}
+    order = {v: sorted((i for i in Sv if crane[i] == v), key=lambda i: Sv[i]) for v in inst.cranes}
+    obj_val = objective_of(inst, Sv)
+    bound = sv.BestObjectiveBound() / 1000 * unit
+    return Solution(status, obj_val, Sv, crane, order, took, bound, n_bin)

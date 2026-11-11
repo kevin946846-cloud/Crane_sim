@@ -33,11 +33,14 @@ def rand_instance(n, seed, hard=False, frozen=False):
 def test_equals_enumeration(seed):
     inst = rand_instance(4, seed, hard=seed % 3 == 0, frozen=seed % 2 == 1)
     best, _ = exact(inst)
-    for solver in ("SCIP", "HIGHS"):
+    for solver in ("SCIP", "HIGHS", "CPSAT"):
         for plus in (False, True):
             sol = solve(inst, solver, 30, plus)
             got = sol.objective if sol.ok else math.inf
-            assert got == pytest.approx(best, rel=1e-6, abs=1e-3), (solver, plus, sol.status)
+            if solver == "CPSAT" and got < math.inf:        # integer 0.1 s times: rounded up, never better
+                assert best - 1e-6 <= got <= best + max(1.0, 2e-3 * abs(best)), (solver, plus, sol.status)
+            else:
+                assert got == pytest.approx(best, rel=1e-6, abs=1e-3), (solver, plus, sol.status)
 
 
 def _trajectory_check(inst, sol):
@@ -80,3 +83,13 @@ def test_frozen_task_first_and_free_pairs():
     assert sol.objective == pytest.approx(best)
     free = solve(Instance(ts, inst.start, P), "SCIP", 10, True)                      # free: shortest first
     assert free.objective <= sol.objective + 1e-6
+
+
+def test_pinned_task_is_next_on_its_crane():
+    ts = [MTask("p", 41, 30, 95, 60, (2,), a=0.0, r=0.0, fixed_crane=2, pinned=True)]
+    ts += [MTask(f"g{k}", 41, 38 - k, 95, 60, (2,), a=0.0, r=0.0) for k in range(3)]
+    inst = Instance(ts, {1: (0.0, 0.0), 2: (39.0, 0.0)}, P)
+    sol = solve(inst, "SCIP", 10, True)
+    assert sol.order[2][0] == "p"
+    best, _ = exact(inst)
+    assert sol.objective == pytest.approx(best)
