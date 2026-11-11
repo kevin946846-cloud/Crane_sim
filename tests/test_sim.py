@@ -123,3 +123,16 @@ def test_handling_noise_has_mean_one():
     sim = simulate(sc, P1())
     f = [t.lam1 / t.lam1_plan for t in sim.tasks.values()] + [t.lam2 / t.lam2_plan for t in sim.tasks.values()]
     assert sum(f) / len(f) == pytest.approx(1.0, abs=0.04)
+
+
+def test_background_work_by_own_crane_and_never_before_overdue_rule(runs):
+    sc, sims = runs
+    for sim in sims.values():
+        bg = [t for t in sim.tasks.values() if t.kind == "BG"]
+        assert bg and all(t.end is not None and t.crane == t.cranes[0] for t in bg)
+        # landside: a truck task is never dispatched while an older background task is overdue
+        land_bg = sorted((t for t in bg if t.crane == LAND), key=lambda t: t.release)
+        for tk in sim.tasks.values():
+            if tk.crane == LAND and tk.kind in ("GI", "GO", "R"):
+                overdue = [g for g in land_bg if g.b < tk.dispatch - 1 and g.dispatch > tk.dispatch]
+                assert not overdue, (tk.id, overdue[0].id)

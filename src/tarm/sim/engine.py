@@ -4,7 +4,7 @@ Crane cycle for one task: dispatch -> move to l1 -> pick (lam1) -> move loaded t
   * A pick starts only at l1, after the task's release and after all its predecessors have ended.
   * An LD drop at the sea exchange waits for the AGV.
 Safety: the gap between the crane centres never falls below ``delta``. Each tick the higher-priority crane
-moves first (seaside task > truck task > rehandle > idle; ties: earlier dispatch). If the other crane is in
+moves first (seaside task > truck task > rehandle > background work > idle; ties: earlier dispatch). If the other crane is in
 the way it is pushed back, unless it is picking or dropping, in which case the mover stops at the
 safety distance. The lower-priority crane then moves without coming closer than ``delta``.
 
@@ -93,12 +93,16 @@ class Simulator:
         self.min_gap = math.inf
         self.trucks_by_arrival = sorted(self.trucks.values(), key=lambda tr: tr.arrival)
         self.trucks_by_gate = sorted(self.trucks.values(), key=lambda tr: tr.gate_in)
+        self.bg = {v: sorted((t for t in self.tasks.values() if t.kind == "BG" and t.cranes == (v,)),
+                             key=lambda t: t.release) for v in (SEA, LAND)}
         ev = set()
         for tk in self.tasks.values():
             ev.add(tk.release)
             ev.update(tk.info.values())
             if tk.agv_arrival is not None:
                 ev.add(tk.agv_arrival)
+            if tk.kind == "BG":
+                ev.add(tk.b)                      # background work becomes overdue
         self.events = sorted(ev)
         self.log_every = log_every
         self.log: list[tuple] = []
@@ -173,7 +177,7 @@ class Simulator:
         if c.aged:
             return (-1, c.blocked_since, c.v)
         if c.task is None:
-            return (3, math.inf, c.v)
+            return (9, math.inf, c.v)
         tk = self.tasks[c.task]
         return (tk.priority, tk.dispatch, c.v)
 

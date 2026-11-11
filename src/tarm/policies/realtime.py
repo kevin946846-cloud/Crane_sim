@@ -1,14 +1,17 @@
 """Real-time dispatching rules (no optimisation): P1 (case 1) and P3 (case 2).
 
 Seaside crane (both rules): seaside tasks in the fixed seaside order, dispatched just in time, i.e. when
-the crane would reach the pick position by the task's release. While waiting it moves towards the next
-task's pick position at idle priority (it can be pushed). It never helps with truck work.
+the crane would reach the pick position by the task's release. In between it does its own background
+work (oldest first) if the move fits before the next seaside task must start. While waiting it moves
+towards the next task's pick position at idle priority (it can be pushed). It never helps with truck work.
 
 Landside crane
-  P1: trucks first come, first served by block arrival. The head truck's tasks are done one by one in
-      their natural order (for each box: rehandles top first, then the box itself).
-  P3: as P1 while a truck is waiting at the block. When no truck is waiting, the crane does the next
-      rehandle of the truck that has passed the gate earliest and is still on its way, then decides again.
+  P1: overdue background work first (waiting longer than its due time), then trucks first come, first
+      served by block arrival; the head truck's tasks are done one by one in their natural order (for each
+      box: rehandles top first, then the box itself); then background work.
+  P3: as P1, but when no truck is waiting it first does the next rehandle of the truck that has passed
+      the gate earliest and is still on its way, and only then background work. It decides again after
+      every move.
 """
 from __future__ import annotations
 
@@ -16,14 +19,51 @@ from ..geometry import SEA, LAND
 from ..sim.engine import Policy
 
 
-class SeaFixedOrder:
-    """Seaside crane: fixed order, just in time."""
+class Background:
+    """Background work of one crane, oldest first."""
 
-    def __init__(self):
-        self.ptr = 0
+    SCAN = 10          # look at this many released tasks for one that fits
+
+    def __init__(self, v):
+        self.v, self.ptr = v, 0
 
     def reset(self, sim):
         self.ptr = 0
+
+    def _released(self, sim):
+        lst = sim.bg[self.v]
+        while self.ptr < len(lst) and lst[self.ptr].dispatch is not None:
+            self.ptr += 1
+        for tk in lst[self.ptr:]:
+            if tk.release > sim.t + 1e-9:
+                return
+            if tk.dispatch is None:
+                yield tk
+
+    def overdue(self, sim):
+        for tk in self._released(sim):
+            return tk.id if tk.b <= sim.t + 1e-9 else None
+        return None
+
+    def oldest(self, sim, fits=None):
+        for k, tk in enumerate(self._released(sim)):
+            if k >= self.SCAN:
+                break
+            if fits is None or fits(tk):
+                return tk.id
+        return None
+
+
+class SeaFixedOrder:
+    """Seaside crane: fixed order, just in time; background work in the gaps."""
+
+    def __init__(self):
+        self.ptr = 0
+        self.bg = Background(SEA)
+
+    def reset(self, sim):
+        self.ptr = 0
+        self.bg.reset(sim)
 
     def next(self, sim):
         order = sim.sea_order
@@ -39,7 +79,14 @@ class SeaFixedOrder:
         tk = self.next(sim)
         if tk is not None and sim.t + 1e-9 >= self.due(sim, tk):
             return tk.id
-        return None
+        p = sim.p
+
+        def fits(g):
+            if tk is None:
+                return True
+            done = sim.t + sim.travel(SEA, g.l1) + g.h_plan(p) + abs(g.l2 - tk.l1) * p.t_hat
+            return done <= tk.release
+        return self.bg.oldest(sim, fits)
 
     def park(self, sim):
         tk = self.next(sim)
@@ -85,14 +132,24 @@ class P1(Policy):
     name, case = "P1", 1
 
     def __init__(self):
-        self.sea, self.land = SeaFixedOrder(), FifoTrucks()
+        self.sea, self.land, self.land_bg = SeaFixedOrder(), FifoTrucks(), Background(LAND)
 
     def reset(self, sim):
         self.sea.reset(sim)
         self.land.reset(sim)
+        self.land_bg.reset(sim)
+
+    def truck_work(self, sim):
+        return self.land.select(sim)
 
     def select(self, sim, v):
-        return self.sea.select(sim) if v == SEA else self.land.select(sim)
+        if v == SEA:
+            return self.sea.select(sim)
+        for rule in (self.land_bg.overdue, self.truck_work, self.land_bg.oldest):
+            tid = rule(sim)
+            if tid is not None:
+                return tid
+        return None
 
     def park(self, sim, v):
         return self.sea.park(sim) if v == SEA else None
@@ -128,8 +185,6 @@ class P3(P1):
                     return rid
         return None
 
-    def select(self, sim, v):
-        if v == SEA:
-            return self.sea.select(sim)
+    def truck_work(self, sim):
         tid = self.land.select(sim)
         return tid if tid is not None else self.pre_rehandle(sim)

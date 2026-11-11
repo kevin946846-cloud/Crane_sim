@@ -80,3 +80,18 @@ def test_gate_hour_profile_follows_parameters():
             hours[int(t.gate_in // 3600) % 24] += 1
     target = np.array([P["trucks"]["hour_share"].get(str(h), 0) for h in range(24)])
     assert np.corrcoef(hours / hours.sum(), target)[0, 1] > 0.9
+
+
+def test_background_work_independent_of_load_and_matches_rates():
+    a, b = generate(4, 1.0), generate(4, 1.5)
+    assert a.bg_tasks == b.bg_tasks and a.bg_tasks
+    assert a.sea_tasks == b.sea_tasks                     # adding the background stream changed nothing else
+    assert not generate(4, 1.0, background=False).bg_tasks
+    BG = P["background"]
+    days = a.horizon_s / 86400
+    for side in ("SEA", "LAND"):
+        n = np.mean([sum(g.side == side for g in generate(s, 1.0).bg_tasks) for s in range(20)])
+        assert n / days == pytest.approx(BG["per_day"][side], rel=0.06)
+    for g in a.bg_tasks:
+        assert 1 <= g.from_bay <= 40 and 1 <= g.to_bay <= 40
+        assert g.due - g.release == pytest.approx(BG["due_min"] * 60)

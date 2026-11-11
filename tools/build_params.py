@@ -53,6 +53,43 @@ def slots40(share):
     return out
 
 
+MAIN_JOBS = {"DS", "LD", "GI", "GO", "AH:GO"}
+
+
+def background(Y: dict, days: float) -> dict:
+    """Rates, hour profile, positions, shifts and mean crane time of the other YC work, per side."""
+    cnt = {k: v for k, v in Y["count"].items() if k != "AH"}
+    cnt.update({f"AH:{k}": v for k, v in Y["ah_type_count"].items()})
+    groups = [k for k in cnt if k not in MAIN_JOBS and k in Y["dur_s"] and k in Y["side_share"]]
+    out = {"per_day": {}, "hour_share": {}, "slots": {}, "shift": {}, "crane_time_mean_s": {},
+           "due_min": 60}            # assumption: deferred at most this long before it goes ahead of truck work
+    for side in ("SEA", "LAND"):
+        w = {g: cnt[g] * Y["side_share"][g].get(side, 0.0) for g in groups}
+        tot = sum(w.values())
+
+        def mix(table, keyf=lambda k: k):
+            acc = {}
+            ws = 0.0
+            for g, wg in w.items():
+                d = table.get(g)
+                if not d:
+                    continue
+                ws += wg
+                for k, v in d.items():
+                    if k.lstrip("-").isdigit():
+                        kk = keyf(k)
+                        acc[kk] = acc.get(kk, 0.0) + wg * v
+            return {k: v / ws for k, v in acc.items()}
+
+        out["per_day"][side] = rate(tot / days / N_BLOCKS)
+        out["hour_share"][side] = ps(mix(Y["hour_share"]))
+        out["slots"][side] = ps(slots40(mix(Y["slot_share"])))
+        sh = mix(Y["slot_shift_share"], keyf=lambda k: str(round(int(k) * SLOTS / SLOTS_SRC)))
+        out["shift"][side] = ps({k: v for k, v in sh.items() if abs(int(k)) <= 20})
+        out["crane_time_mean_s"][side] = rate(sum(w[g] * float(np.mean(Y["dur_s"][g]["q"])) for g in w) / tot)
+    return out
+
+
 def main(src: Path, dst: Path):
     B = json.loads(src.read_text(encoding="utf-8"))
     C, Q, Y, VL, TR = B["calls"], B["qc"], B["yc"], B["vessel_link"], B["trucks"]
@@ -125,6 +162,10 @@ def main(src: Path, dst: Path):
     span_target = hours_v - pos_mean(P["calls"]["atb_to_work_start_h"]) - pos_mean(P["calls"]["work_end_to_atd_h"])
     f = span_target / pos_mean(P["calls"]["work_span_h"])
     P["calls"]["work_span_h"] = [round(x * f, 2) for x in P["calls"]["work_span_h"]]
+    # added 2026-11-11: background crane work (housekeeping, pre-positioning, relocation, inter-block
+    # moves, ...: every YC job that is not DS, LD, GI, GO or a GO rehandle), per crane side
+    rng = np.random.default_rng(SEED + 3)
+    P["background"] = background(Y, days)
     dst.parent.mkdir(parents=True, exist_ok=True)
     dst.write_text(json.dumps(P, ensure_ascii=False, indent=1), encoding="utf-8")
     print("written", dst)

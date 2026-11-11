@@ -7,6 +7,8 @@ earliest start a lies inside it; crane times are the parts of the window spent i
   wait     = dwell - service: time the truck stands at the block while nothing is done for it
   late     = seaside pick start after the window end b
   agv_wait = DS: pick start - AGV arrival; LD: drop start - AGV arrival
+  bg delay = background move start - release; overdue = started after its due time
+  share_<kind> = part of the window a crane spends on tasks of that kind (dispatch to end)
 """
 from __future__ import annotations
 
@@ -62,8 +64,15 @@ def summarize(sim) -> dict:
         c = sim.cranes[v]
         busy = c.acc["empty_move"] + c.acc["loaded_move"] + c.acc["wait"] + c.acc["handling"]
         done_here = [tk for tk in T.values() if tk.crane == v and tk.pick_start is not None and w0 <= tk.pick_start < w1]
+        share = {}
+        for tk in T.values():
+            if tk.crane == v and tk.end is not None:
+                o = sim._overlap(tk.dispatch, tk.end)
+                if o > 0:
+                    share[tk.kind] = share.get(tk.kind, 0.0) + o / span
         cr[name] = {"util": busy / span, "work": (busy - c.acc["wait"]) / span,
                     **{k: c.acc[k] / span for k in c.acc},
+                    **{f"share_{k}": x for k, x in share.items()},
                     "empty_bays": c.bays["empty"], "loaded_bays": c.bays["loaded"],
                     "tasks": {k: sum(tk.kind == k for tk in done_here) for k in ("DS", "LD", "GI", "GO", "R")}}
     out["cranes"] = cr
@@ -73,7 +82,14 @@ def summarize(sim) -> dict:
         "by_sea_yc": sum(tk.crane == SEA for tk in rh),
         "before_arrival": sum(tk.end is not None and tk.end <= sim.trucks[tk.truck_id].arrival for tk in rh),
     }
-    out["engine"] = {"ticks": sim.ticks, "jumps": sim.jumps}
+    bg = {}
+    for v, name in ((SEA, "sea_yc"), (LAND, "land_yc")):
+        b = [tk for tk in T.values() if tk.kind == "BG" and tk.crane == v and w0 <= tk.release < w1]
+        d = [tk.pick_start - tk.release for tk in b if tk.pick_start is not None]
+        bg[name] = {"n": len(b), "delay_s": _stats(d),
+                    "overdue_share": float(np.mean([tk.pick_start > tk.b for tk in b])) if b else 0.0}
+    out["background"] = bg
+    out["engine"] = {"ticks": sim.ticks, "jumps": sim.jumps, "aged": sim.n_aged}
     return out
 
 
@@ -88,5 +104,10 @@ def flat(m: dict) -> dict:
         "sea_late_n": s["late_n"], "sea_late_sum_min": s["late_sum_s"] / 60,
         "agv_wait_mean_s": s["agv_wait_s"].get("mean", np.nan),
         "util_sea": c["sea_yc"]["util"], "util_land": c["land_yc"]["util"],
+        "util_sea_main": c["sea_yc"]["util"] - c["sea_yc"].get("share_BG", 0.0),
+        "util_land_main": c["land_yc"]["util"] - c["land_yc"].get("share_BG", 0.0),
+        "bg_delay_sea_min": m["background"]["sea_yc"]["delay_s"].get("mean", np.nan) / 60,
+        "bg_delay_land_min": m["background"]["land_yc"]["delay_s"].get("mean", np.nan) / 60,
+        "bg_overdue_land": m["background"]["land_yc"]["overdue_share"],
         "rh_pre": m["rehandles"]["before_arrival"], "rh_n": m["rehandles"]["n"], "min_gap": m["min_gap"],
     }

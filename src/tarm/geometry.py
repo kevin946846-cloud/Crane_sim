@@ -40,6 +40,7 @@ class Params:
         "block": (75.0, 60.0),
         "agv": (50.0, 30.0),
         "truck": (95.0, 115.0),
+        "bg": (75.0, 60.0),           # background work (housekeeping, relocation, ...), same calibration
     })
 
     def reach(self, v: int) -> tuple[float, float]:
@@ -79,6 +80,7 @@ END_TYPES = {
     "GI": ("truck", "block"),
     "GO": ("block", "truck"),
     "R": ("block", "block"),
+    "BG": ("bg", "bg"),             # background move inside the block, done by its own crane
 }
 
 
@@ -94,9 +96,9 @@ def make_task(task_id: str, kind: str, bay: float, p: Params, to_bay: float | No
         l1, l2 = LAND_IO, bay
     elif kind == "GO":
         l1, l2 = bay, LAND_IO
-    elif kind == "R":
+    elif kind in ("R", "BG"):
         if to_bay is None:
-            raise ValueError("a rehandle needs a target bay")
+            raise ValueError("a rehandle or background move needs a target bay")
         l1, l2 = bay, to_bay
     else:
         raise ValueError(f"unknown task kind {kind}")

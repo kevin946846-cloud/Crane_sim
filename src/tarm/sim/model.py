@@ -8,13 +8,13 @@ import numpy as np
 
 from ..geometry import Params, make_task, SEA, LAND
 
-PRIORITY = {"DS": 0, "LD": 0, "GI": 1, "GO": 1, "R": 2}
+PRIORITY = {"DS": 0, "LD": 0, "GI": 1, "GO": 1, "R": 2, "BG": 3}
 
 
 @dataclass
 class SimTask:
     id: str
-    kind: str                    # DS, LD, GI, GO, R
+    kind: str                    # DS, LD, GI, GO, R, BG (background work)
     l1: float
     l2: float
     lam1: float                  # actual pick time (with variation)
@@ -27,8 +27,8 @@ class SimTask:
     cranes: tuple = (LAND,)      # cranes allowed to do it (policies may narrow further)
     truck_id: str | None = None
     agv_arrival: float | None = None           # sea tasks: realised AGV arrival
-    a: float | None = None                     # sea tasks: planned earliest start
-    b: float | None = None                     # sea tasks: planned latest start
+    a: float | None = None                     # sea tasks: planned earliest start; BG: release
+    b: float | None = None                     # sea tasks: planned latest start; BG: due
     # filled by the simulator
     dispatch: float | None = None
     pick_start: float | None = None
@@ -120,4 +120,10 @@ def build(scenario, p: Params | None = None, sigma: float = SIGMA, sea_plan="edd
             seq.append(j.id)
         trucks[tr.id] = SimTruck(tr.id, tr.gate_in, tr.arrival, tr.expected_arrival, handover, rh_ids, seq)
     sea_order.sort(key=lambda i: tasks[i].a)
+    for g in getattr(scenario, "bg_tasks", []):
+        base = make_task(g.id, "BG", g.from_bay, p, to_bay=g.to_bay)
+        f1, f2 = _noise(scenario.seed, g.id, sigma)
+        tasks[g.id] = SimTask(g.id, "BG", base.l1, base.l2, base.lam1 * f1, base.lam2 * f2, base.lam1, base.lam2,
+                              release=g.release, info={"case1": g.release, "case2": g.release},
+                              cranes=(SEA,) if g.side == "SEA" else (LAND,), a=g.release, b=g.due)
     return tasks, trucks, sea_order

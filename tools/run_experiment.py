@@ -46,7 +46,8 @@ def main():
                       f"land util {f['util_land']:.2f}, sea late {f['sea_late_n']} ({f['run_s']} s)")
     df = pd.DataFrame(rows)
     df.to_csv(out / "runs.csv", index=False, encoding="utf-8-sig")
-    keys = ["dwell_mean_min", "dwell_p95_min", "wait_mean_min", "sea_late_sum_min", "util_land", "util_sea"]
+    keys = ["dwell_mean_min", "dwell_p95_min", "wait_mean_min", "sea_late_n", "sea_late_sum_min", "util_land",
+            "util_sea", "util_land_main", "util_sea_main", "bg_delay_sea_min", "bg_delay_land_min", "bg_overdue_land"]
     summ = df.groupby(["load", "policy"])[keys].mean().round(3)
     summ.to_csv(out / "summary.csv", encoding="utf-8-sig")
     print(summ.to_string())

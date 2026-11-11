@@ -58,6 +58,16 @@ class Truck:
 
 
 @dataclass
+class BgTask:
+    id: str
+    side: str            # SEA or LAND: the crane that does it
+    release: float       # from when it can be done
+    from_bay: int
+    to_bay: int
+    due: float           # after this it goes ahead of truck work (never ahead of seaside work)
+
+
+@dataclass
 class Scenario:
     seed: int
     load: float
@@ -69,6 +79,7 @@ class Scenario:
     trucks: list
     crane_start: dict
     measure_s: float = 0.0           # statistics window = [warmup_s, warmup_s + measure_s)
+    bg_tasks: list = field(default_factory=list)   # background crane work (independent of load and policy)
 
     def summary(self) -> dict:
         jobs = [j for t in self.trucks for j in t.jobs]
@@ -82,6 +93,8 @@ class Scenario:
             "GI": sum(j.kind == "GI" for j in jobs), "GO": len(go),
             "rehandles": sum(len(j.rehandles) for j in go),
             "go_with_rehandle": round(np.mean([len(j.rehandles) > 0 for j in go]), 3) if go else 0.0,
+            "bg_sea": sum(b.side == "SEA" for b in self.bg_tasks),
+            "bg_land": sum(b.side == "LAND" for b in self.bg_tasks),
         }
 
     def to_dict(self) -> dict:
@@ -197,16 +210,43 @@ def _trucks(rng: np.random.Generator, P: dict, horizon: float, load: float, star
     return trucks
 
 
+# ---------------------------------------------------------------- background work --------------------------------
+def _background(rng: np.random.Generator, P: dict, horizon: float, start_hour: int) -> list[BgTask]:
+    """Other YC work per crane side: hourly Poisson arrivals, start bay and shift from the parameters."""
+    BG = P.get("background")
+    if not BG:
+        return []
+    out: list[BgTask] = []
+    n = 0
+    for side in ("SEA", "LAND"):
+        hour = {int(k): v for k, v in BG["hour_share"][side].items()}
+        for hi in range(int(np.ceil(horizon / 3600))):
+            lam = BG["per_day"][side] * hour.get((start_hour + hi) % 24, 1 / 24)
+            for t0 in np.sort(rng.uniform(0, 3600, rng.poisson(lam))):
+                fb = int(pick(rng, BG["slots"][side]))
+                tb = int(np.clip(fb + int(pick(rng, BG["shift"][side])), 1, SLOTS))
+                t = hi * 3600 + float(t0)
+                if t < horizon:
+                    n += 1
+                    out.append(BgTask(f"B{side[0]}{n:05d}", side, t, fb, tb, t + BG["due_min"] * 60.0))
+    out.sort(key=lambda b: b.release)
+    return out
+
+
 # ---------------------------------------------------------------- public ---------------------------------------
 def generate(seed: int, load: float = 1.0, params: dict | None = None, warmup_h: float = 4.0,
-             measure_h: float = 48.0, tail_h: float = 2.0, start_dow: int = 0, start_hour: int = 0) -> Scenario:
-    """Draw one scenario. ``load`` scales the truck arrival rate (1.0 = parameter file level, max 1.5)."""
+             measure_h: float = 48.0, tail_h: float = 2.0, start_dow: int = 0, start_hour: int = 0,
+             background: bool = True) -> Scenario:
+    """Draw one scenario. ``load`` scales the truck arrival rate (1.0 = parameter file level, max 1.5).
+    ``background``: include the other crane work (housekeeping etc.); it does not depend on ``load``."""
     if not 0 < load <= L_MAX:
         raise ValueError(f"load must be in (0, {L_MAX}]")
     P = params or load_params()
     horizon = (warmup_h + measure_h + tail_h) * 3600
-    sea_rng, truck_rng = (np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(2))
+    # independent streams (children of one seed sequence; adding a child leaves the others unchanged)
+    sea_rng, truck_rng, bg_rng = (np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(3))
     sea = _sea(sea_rng, P, horizon)
     trucks = _trucks(truck_rng, P, horizon, load, start_dow, start_hour)
+    bg = _background(bg_rng, P, horizon, start_hour) if background else []
     return Scenario(seed, load, horizon, warmup_h * 3600, start_dow, start_hour, sea, trucks,
-                    crane_start={"1": 2.0, "2": 39.0}, measure_s=measure_h * 3600)
+                    crane_start={"1": 2.0, "2": 39.0}, measure_s=measure_h * 3600, bg_tasks=bg)
