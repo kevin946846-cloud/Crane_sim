@@ -288,3 +288,21 @@ class P2(Rolling):
 
 class P4(Rolling):
     name, case = "P4", 2
+
+
+class P2L(Rolling):
+    """P2 without seaside help: rehandles by the landside crane only (ablation)."""
+    name, case = "P2L", 1
+
+    def __init__(self, **kw):
+        kw.setdefault("sea_help", False)
+        super().__init__(**kw)
+
+
+class P4L(Rolling):
+    """P4 without seaside help: rehandles by the landside crane only (ablation)."""
+    name, case = "P4L", 2
+
+    def __init__(self, **kw):
+        kw.setdefault("sea_help", False)
+        super().__init__(**kw)

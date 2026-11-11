@@ -51,3 +51,12 @@ def test_rules_hold(runs):
 def test_seaside_crane_helps_with_rehandles(runs):
     sc, sims = runs
     assert any(summarize(sim)["rehandles"]["by_sea_yc"] > 0 for sim in sims.values())
+
+
+def test_land_only_variants_never_use_the_seaside_crane_for_rehandles():
+    from tarm.policies import P2L, P4L
+    sc = generate(4, 0.9, warmup_h=1, measure_h=3, tail_h=0.5)
+    for pol in (P2L, P4L):
+        sim = simulate(sc, pol(time_limit_s=3.0))
+        assert sim.n_done == len(sim.tasks)
+        assert all(t.crane == LAND for t in sim.tasks.values() if t.kind == "R")

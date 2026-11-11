@@ -22,7 +22,9 @@ KEYS = ["dwell_mean_min", "dwell_p95_min", "wait_mean_min", "dwell_rh_mean_min",
         "agv_wait_mean_s", "util_sea", "util_land", "util_sea_main", "util_land_main", "rh_n", "rh_by_sea", "rh_pre",
         "bg_delay_sea_min", "bg_delay_land_min", "bg_overdue_land", "plans", "solve_mean_s", "solve_max_s",
         "optimal_share", "fallbacks", "run_s", "trucks"]
-PAIRS = [("P2", "P1"), ("P3", "P1"), ("P4", "P1"), ("P4", "P2"), ("P4", "P3"), ("P2", "P3")]
+PAIRS = [("P2", "P1"), ("P3", "P1"), ("P4", "P1"), ("P4", "P2"), ("P4", "P3"), ("P2", "P3"),
+         # ablation: rolling plan without seaside help (P2L, P4L) and what the seaside help adds
+         ("P2L", "P1"), ("P4L", "P1"), ("P2", "P2L"), ("P4", "P4L"), ("P4L", "P2L")]
 
 
 def t975(df):
