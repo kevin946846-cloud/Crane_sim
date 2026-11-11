@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write one generated scenario to CSV files so it can be inspected in Excel.
 
-usage: python tools/make_scenario.py --seed 1 --load 1.0 --out results/scenario_s1_L1.0
+usage: python tools/make_scenario.py --seed 1 --load 0.9 --out results/scenario_s1_L0.9
 """
 import argparse
 import csv
@@ -14,7 +14,7 @@ from tarm.generators import generate
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=1)
-    ap.add_argument("--load", type=float, default=1.0)
+    ap.add_argument("--load", type=float, default=0.9)
     ap.add_argument("--out", default=None)
     a = ap.parse_args()
     sc = generate(a.seed, a.load)

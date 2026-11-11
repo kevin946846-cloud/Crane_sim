@@ -21,6 +21,7 @@ DEFAULT_PARAMS = Path(__file__).resolve().parents[3] / "params" / "virtual_v1.js
 SLOTS = 40
 L_MAX = 1.5          # highest load level; lower loads thin this stream
 PRE_DAYS = 20        # seaside history generated before t = 0
+from ..config import BASE_LOAD  # noqa: E402  (default load = today's terminal level)
 
 
 def load_params(path: str | Path | None = None) -> dict:
@@ -236,10 +237,11 @@ def _background(rng: np.random.Generator, P: dict, horizon: float, start_hour: i
 
 
 # ---------------------------------------------------------------- public ---------------------------------------
-def generate(seed: int, load: float = 1.0, params: dict | None = None, warmup_h: float = 4.0,
+def generate(seed: int, load: float = BASE_LOAD, params: dict | None = None, warmup_h: float = 4.0,
              measure_h: float = 48.0, tail_h: float = 2.0, start_dow: int = 0, start_hour: int = 0,
              background: bool = True, bg_due_min: float | None = None) -> Scenario:
-    """Draw one scenario. ``load`` scales the truck arrival rate (1.0 = parameter file level, max 1.5).
+    """Draw one scenario. ``load`` scales the truck arrival rate (1.0 = parameter file level, max 1.5;
+    default 0.9 = today's terminal level, see tarm.config).
     ``background``: include the other crane work (housekeeping etc.); it does not depend on ``load``.
     ``bg_due_min``: how long background work may be deferred before it goes ahead of truck work
     (default: the parameter file's value, an assumption; only the due times change, not the draws)."""

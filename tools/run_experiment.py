@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from tarm import config
 from tarm.generators import generate
 from tarm.metrics import flat, summarize
 from tarm.policies import POLICIES
@@ -27,9 +28,9 @@ def seeds(spec: str):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--policies", nargs="+", default=["P1", "P3"])
-    ap.add_argument("--loads", nargs="+", type=float, default=[0.75, 0.9, 1.0])
+    ap.add_argument("--loads", nargs="+", type=float, default=list(config.LOADS))
     ap.add_argument("--bg-due", nargs="+", type=float, default=[None], help="background due time(s), minutes")
-    ap.add_argument("--seeds", default="1-6")
+    ap.add_argument("--seeds", default=f"{config.SEEDS[0]}-{config.SEEDS[-1]}")
     ap.add_argument("--baseline", default="P1")
     ap.add_argument("--out", default="results/pilot")
     a = ap.parse_args()

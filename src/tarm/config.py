@@ -1,0 +1,18 @@
+"""Experiment settings decided with the team (2026-11-11). One place, so every tool uses the same values.
+
+Load = multiplier on the parameter file's external-truck arrival rate (1.0 = the data's truck volume).
+With background crane work included, 0.9 is the level closest to today's terminal (truck waits from
+gate to crane start match the data best), so it is the base; 0.75 is light and 1.0 is heavy.
+"""
+LOADS = (0.75, 0.9, 1.0)
+BASE_LOAD = 0.9
+LOAD_LABELS = {0.75: "light", 0.9: "base (current terminal)", 1.0: "heavy"}
+
+BG_DUE_MIN = 60                      # background work deferral limit (assumption, not from data)
+BG_DUE_SENSITIVITY = (30, 120)       # reported next to the 60-minute results
+
+SEEDS = tuple(range(1, 11))
+WARMUP_H = 4.0                       # to be confirmed by Welch's method in the pilot (stage 6)
+MEASURE_H = 48.0
+SEA_WINDOW_S = 600                   # seaside time window W
+POLICIES = ("P1", "P2", "P3", "P4")
