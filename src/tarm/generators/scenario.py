@@ -211,11 +211,13 @@ def _trucks(rng: np.random.Generator, P: dict, horizon: float, load: float, star
 
 
 # ---------------------------------------------------------------- background work --------------------------------
-def _background(rng: np.random.Generator, P: dict, horizon: float, start_hour: int) -> list[BgTask]:
+def _background(rng: np.random.Generator, P: dict, horizon: float, start_hour: int,
+                due_min: float | None = None) -> list[BgTask]:
     """Other YC work per crane side: hourly Poisson arrivals, start bay and shift from the parameters."""
     BG = P.get("background")
     if not BG:
         return []
+    due = float(BG["due_min"] if due_min is None else due_min) * 60.0
     out: list[BgTask] = []
     n = 0
     for side in ("SEA", "LAND"):
@@ -228,7 +230,7 @@ def _background(rng: np.random.Generator, P: dict, horizon: float, start_hour: i
                 t = hi * 3600 + float(t0)
                 if t < horizon:
                     n += 1
-                    out.append(BgTask(f"B{side[0]}{n:05d}", side, t, fb, tb, t + BG["due_min"] * 60.0))
+                    out.append(BgTask(f"B{side[0]}{n:05d}", side, t, fb, tb, t + due))
     out.sort(key=lambda b: b.release)
     return out
 
@@ -236,9 +238,11 @@ def _background(rng: np.random.Generator, P: dict, horizon: float, start_hour: i
 # ---------------------------------------------------------------- public ---------------------------------------
 def generate(seed: int, load: float = 1.0, params: dict | None = None, warmup_h: float = 4.0,
              measure_h: float = 48.0, tail_h: float = 2.0, start_dow: int = 0, start_hour: int = 0,
-             background: bool = True) -> Scenario:
+             background: bool = True, bg_due_min: float | None = None) -> Scenario:
     """Draw one scenario. ``load`` scales the truck arrival rate (1.0 = parameter file level, max 1.5).
-    ``background``: include the other crane work (housekeeping etc.); it does not depend on ``load``."""
+    ``background``: include the other crane work (housekeeping etc.); it does not depend on ``load``.
+    ``bg_due_min``: how long background work may be deferred before it goes ahead of truck work
+    (default: the parameter file's value, an assumption; only the due times change, not the draws)."""
     if not 0 < load <= L_MAX:
         raise ValueError(f"load must be in (0, {L_MAX}]")
     P = params or load_params()
@@ -247,6 +251,6 @@ def generate(seed: int, load: float = 1.0, params: dict | None = None, warmup_h:
     sea_rng, truck_rng, bg_rng = (np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(3))
     sea = _sea(sea_rng, P, horizon)
     trucks = _trucks(truck_rng, P, horizon, load, start_dow, start_hour)
-    bg = _background(bg_rng, P, horizon, start_hour) if background else []
+    bg = _background(bg_rng, P, horizon, start_hour, bg_due_min) if background else []
     return Scenario(seed, load, horizon, warmup_h * 3600, start_dow, start_hour, sea, trucks,
                     crane_start={"1": 2.0, "2": 39.0}, measure_s=measure_h * 3600, bg_tasks=bg)

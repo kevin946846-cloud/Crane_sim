@@ -95,3 +95,11 @@ def test_background_work_independent_of_load_and_matches_rates():
     for g in a.bg_tasks:
         assert 1 <= g.from_bay <= 40 and 1 <= g.to_bay <= 40
         assert g.due - g.release == pytest.approx(BG["due_min"] * 60)
+
+
+def test_background_due_time_override_changes_only_due_times():
+    a, b = generate(4, 0.9), generate(4, 0.9, bg_due_min=120)
+    assert [(g.id, g.release, g.from_bay, g.to_bay) for g in a.bg_tasks] == \
+           [(g.id, g.release, g.from_bay, g.to_bay) for g in b.bg_tasks]
+    assert all(g.due - g.release == pytest.approx(7200) for g in b.bg_tasks)
+    assert a.trucks == b.trucks and a.sea_tasks == b.sea_tasks
