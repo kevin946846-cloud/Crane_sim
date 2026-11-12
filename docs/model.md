@@ -101,39 +101,39 @@ $`v > w`$는 위의 좌우를 뒤집은 것이다.
 ## 4. 모형
 
 ```math
-\min \ \sum_{i \in N^r \setminus N^F} w_i F_i \;+\; \rho \sum_{i \in N^s \setminus N^F} u_i \;+\; \sum_{i \in N \setminus N^F} w^S_i (S_i - a_i) \tag{2}
+\min \ \sum_{i \in N^r \setminus N^F} w_i F_i \;+\; \rho \sum_{i \in N^s \setminus N^F} u_i \;+\; \sum_{i \in N \setminus N^F} w^S_i (S_i - a_i) \qquad (2)
 ```
 
 **배정**
 
 ```math
-\sum_{v \in V_i} X_{iv} = 1 \qquad \forall i \tag{3}
+\sum_{v \in V_i} X_{iv} = 1 \qquad \forall i \qquad (3)
 ```
 
 **크레인 시작 상태:** 크레인이 비거나 현재 작업을 끝낸 뒤, 집는 위치까지 이동해야 한다.
 
 ```math
-S_i \ \ge\ e_v + |l^1_i - l^0_v|\,\hat t \;-\; M (1 - X_{iv}) \qquad \forall i \notin N^F,\ v \in V_i \tag{4}
+S_i \ \ge\ e_v + |l^1_i - l^0_v|\,\hat t \;-\; M (1 - X_{iv}) \qquad \forall i \notin N^F,\ v \in V_i \qquad (4)
 ```
 
 **같은 크레인의 순서:** 앞 작업이 끝나고 빈 이동을 마쳐야 다음 작업을 시작한다.
 
 ```math
-X_{iv} + X_{jv} - 1 \ \le\ Y_{ijv} + Y_{jiv} \ \le\ 1 \tag{5}
+X_{iv} + X_{jv} - 1 \ \le\ Y_{ijv} + Y_{jiv} \ \le\ 1 \qquad (5)
 ```
 
 ```math
-S_i + h_i + |l^1_j - l^2_i|\,\hat t \ \le\ S_j + M (1 - Y_{ijv}) \tag{6}
+S_i + h_i + |l^1_j - l^2_i|\,\hat t \ \le\ S_j + M (1 - Y_{ijv}) \qquad (6)
 ```
 
 **다른 크레인끼리 간섭 방지:** 아래 두 식은 모든 $`(i,j,v,w) \in \Theta`$에 적용한다.
 
 ```math
-X_{iv} + X_{jw} - 1 \ \le\ Z_{ij} + Z_{ji} \tag{7}
+X_{iv} + X_{jw} - 1 \ \le\ Z_{ij} + Z_{ji} \qquad (7)
 ```
 
 ```math
-S_i + h_i + \Delta_{ijvw} \ \le\ S_j + M (3 - Z_{ij} - X_{iv} - X_{jw}) \tag{8}
+S_i + h_i + \Delta_{ijvw} \ \le\ S_j + M (3 - Z_{ij} - X_{iv} - X_{jw}) \qquad (8)
 ```
 
 **시간창.** hard 마감이면 $`b_i`$를 위 경계로 바로 쓰고, soft 마감이면 초과량 $`u_i`$를 허용한다.
@@ -145,13 +145,13 @@ S_i + h_i + \Delta_{ijvw} \ \le\ S_j + M (3 - Z_{ij} - X_{iv} - X_{jw}) \tag{8}
 **선행관계**
 
 ```math
-S_i + g_{ij} \le S_j \qquad \forall (i, j, g_{ij}) \in P \tag{11}
+S_i + g_{ij} \le S_j \qquad \forall (i, j, g_{ij}) \in P \qquad (11)
 ```
 
 **흐름시간**
 
 ```math
-F_i \ \ge\ S_i + h_i - r_i \qquad \forall i \in N^r \setminus N^F \tag{12}
+F_i \ \ge\ S_i + h_i - r_i \qquad \forall i \in N^r \setminus N^F \qquad (12)
 ```
 
 **고정 작업과 순서 제한**
