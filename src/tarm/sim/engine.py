@@ -74,7 +74,7 @@ class Policy:
 class Simulator:
     def __init__(self, scenario, policy: Policy, params: Params | None = None, sigma: float = SIGMA,
                  sea_plan="mpetd", dt: float = 1.0, tail_cap_h: float = 12.0, log_every: float | None = None,
-                 age_s: float = 180.0):
+                 age_s: float = 180.0, qc_feedback: bool = True):
         self.sc = scenario
         self.p = params or Params()
         self.policy = policy
@@ -104,6 +104,18 @@ class Simulator:
             if tk.kind == "BG":
                 ev.add(tk.b)                      # background work becomes overdue
         self.events = sorted(ev)
+        # QC feedback: a late yard stops the quay crane, and the crane's later lifts (and their AGVs) come later
+        link = getattr(scenario, "qc_link", None) or {}
+        self.qc_feedback = bool(qc_feedback and link)
+        self.travel_ld = float(link.get("travel_ld_s", 0.0))
+        self.ds_buffer = float(link.get("ds_buffer_s", 0.0))
+        self.qc_lifts: dict[str, list] = {}
+        for tk in self.tasks.values():
+            if tk.qc and tk.qc_time is not None:
+                self.qc_lifts.setdefault(tk.qc, []).append(tk)
+        for lst in self.qc_lifts.values():
+            lst.sort(key=lambda t: t.qc_time)
+        self.qc_stops: list[tuple] = []           # (time, qc, seconds, task id, kind)
         self.log_every = log_every
         self.log: list[tuple] = []
         self._next_log = 0.0
@@ -146,6 +158,8 @@ class Simulator:
         if c.phase == TO_PICK and abs(c.pos - tk.l1) < EPS and tk.release <= self.t + EPS and self.preds_done(tk):
             c.pos, c.phase, c.left = tk.l1, PICKING, tk.lam1
             tk.pick_start = self.t
+            if self.qc_feedback and tk.kind == "DS" and tk.qc:
+                self._qc_late(tk, self.t - tk.agv_arrival - self.ds_buffer)
             return True
         if c.phase == TO_DROP and abs(c.pos - tk.l2) < EPS and (tk.kind != "LD" or tk.agv_arrival <= self.t + EPS):
             c.pos, c.phase, c.left = tk.l2, DROPPING, tk.lam2
@@ -157,12 +171,36 @@ class Simulator:
         tk = self.tasks[c.task]
         tk.end = te
         self.n_done += 1
+        if self.qc_feedback and tk.kind == "LD" and tk.qc:
+            self._qc_late(tk, te + self.travel_ld - tk.qc_time)
         c.task, c.phase, c.left = None, IDLE, 0.0
         if tk.truck_id is not None:
             tr = self.trucks[tk.truck_id]
             if all(self.tasks[i].end is not None for i in tr.tasks):
                 tr.done = max(self.tasks[i].end for i in tr.tasks)
         self.policy.on_complete(self, tk)
+
+    def _qc_late(self, tk, late: float):
+        """The yard is ``late`` seconds behind the QC for lift ``tk``: the QC stops that long, and every later
+        lift of the same QC moves by the same amount (its QC time; and its AGV, window and release if the
+        AGV has not come yet). The layer-1 order stays within each QC; across QCs the seaside order is
+        re-sorted by window start, so the yard serves the other cranes' boxes while this one stands."""
+        if late <= 1e-9:
+            return
+        self.qc_stops.append((self.t, tk.qc, late, tk.id, tk.kind))
+        for j in self.qc_lifts.get(tk.qc, ()):
+            if j is tk or j.qc_time <= tk.qc_time:
+                continue
+            j.qc_time += late
+            if j.agv_arrival is not None and j.agv_arrival > self.t:
+                j.agv_arrival += late
+                j.a += late
+                j.b += late
+                if j.release > self.t:
+                    j.release += late
+                for x in (j.agv_arrival, j.release):
+                    bisect.insort(self.events, x)
+        self.sea_order.sort(key=lambda i: self.tasks[i].a)
 
     def _target(self, c: Crane):
         if c.phase == TO_PICK:

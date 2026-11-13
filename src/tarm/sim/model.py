@@ -29,6 +29,8 @@ class SimTask:
     agv_arrival: float | None = None           # sea tasks: realised AGV arrival
     a: float | None = None                     # sea tasks: planned earliest start; BG: release
     b: float | None = None                     # sea tasks: planned latest start; BG: due
+    qc: str | None = None                      # sea tasks: quay crane of the lift
+    qc_time: float | None = None               # sea tasks: when the QC handles the box (DS done / LD needed)
     # filled by the simulator
     dispatch: float | None = None
     pick_start: float | None = None
@@ -95,7 +97,8 @@ def build(scenario, p: Params | None = None, sigma: float = SIGMA, sea_plan="mpe
         # when the AGV arrives; the drop itself waits for the AGV.
         tasks[s.id] = SimTask(s.id, s.kind, base.l1, base.l2, base.lam1 * f1, base.lam2 * f2, base.lam1, base.lam2,
                               release=max(0.0, agv - lead), info={"case1": 0.0, "case2": 0.0}, cranes=(SEA,),
-                              agv_arrival=agv, a=a_agv - lead, b=b_agv - lead)
+                              agv_arrival=agv, a=a_agv - lead, b=b_agv - lead,
+                              qc=getattr(s, "qc", "") or None, qc_time=s.qc_time)
         sea_order.append(s.id)
     for tr in scenario.trucks:
         handover, rh_ids, seq = [], [], []

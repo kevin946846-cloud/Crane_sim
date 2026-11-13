@@ -27,12 +27,17 @@ def test_seaside_independent_of_load_and_trucks_nested():
 
 def test_task_fields_are_valid():
     s = generate(11, 1.5)
-    W = P["sea"]["window_W_s"]
+    buf = P["qc"]["ds_buffer_lifts"] * P["qc"]["cycle_s"]["DS"]
+    ld_margin = P["sea"]["ds_agv_after_qc_s"][24] + 30.0          # AGV trip (p25) + AGV drop
     sd = P["sea"]["agv_noise_sd_s"]
     spec = P["trucks"]["travel_min"]
     for t in s.sea_tasks:
         assert t.kind in ("DS", "LD") and 1 <= t.bay <= 40
-        assert t.b - t.a == pytest.approx(W)
+        if t.kind == "DS":                                        # windows from the QC's tolerance
+            assert t.b - t.a == pytest.approx(buf)
+        else:
+            assert t.b == pytest.approx(t.qc_time - ld_margin)
+        assert t.qc.startswith(t.call_id + "-Q")
         assert abs(t.agv_arrival - t.a) <= 3 * sd + 1e-9
         assert 0 <= t.a < s.horizon_s
     for tr in s.trucks:

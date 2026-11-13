@@ -25,7 +25,10 @@ def test_plan_is_feasible_for_one_crane(plans):
         s = next(x for x in sc.sea_tasks if x.id == i)
         assert start[i] >= s.a - _lead(geo[i], P) - 1e-6                 # never before the nominal time
         assert start[i] >= free + abs(pos - geo[i].l1) * P.t_hat - 1e-6  # crane free and there
-        assert pm[i][1] - pm[i][0] == pytest.approx(s.b - s.a)
+        if s.kind == "DS":                                              # buffer moves with the AGV
+            assert pm[i][1] - pm[i][0] == pytest.approx(s.b - s.a)
+        else:                                                           # LD keeps its QC deadline
+            assert pm[i][1] == pytest.approx(s.b)
         assert pm[i][2] - pm[i][0] == pytest.approx(s.agv_arrival - s.a)  # same AGV noise as the generator
         free, pos = start[i] + geo[i].h(P), geo[i].l2
 

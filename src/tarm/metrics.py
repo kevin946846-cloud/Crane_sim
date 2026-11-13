@@ -9,6 +9,10 @@ earliest start a lies inside it; crane times are the parts of the window spent i
   agv_wait = DS: pick start - AGV arrival; LD: drop start - AGV arrival
   bg delay = background move start - release; overdue = started after its due time
   share_<kind> = part of the window a crane spends on tasks of that kind (dispatch to end)
+  qc stop  = QC feedback: seconds a quay crane stood because this block was late (LD box not at the QC by
+             its QC time; DS handover later than the platform buffer), counted when it happens in the window
+  vessel delay = per call (with a lift of this block in the window): the largest total stop over its QCs,
+             i.e. how much later the call's work ends because of this block
 """
 from __future__ import annotations
 
@@ -58,6 +62,19 @@ def summarize(sim) -> dict:
            if tk.end is not None]
     out["sea"] = {"n": len(sea), "late_n": int(sum(x > 1e-6 for x in late)), "late_sum_s": float(sum(late)),
                   "late_s": _stats([x for x in late if x > 1e-6]), "agv_wait_s": _stats(agv)}
+    stops = [x for x in getattr(sim, "qc_stops", []) if w0 <= x[0] < w1]
+    by_qc: dict = {}
+    for _, q, d, _, _ in getattr(sim, "qc_stops", []):
+        by_qc[q] = by_qc.get(q, 0.0) + d
+    calls = {tk.qc.rsplit("-", 1)[0] for tk in sea if tk.qc}
+    vdel = [max([d for q, d in by_qc.items() if q.rsplit("-", 1)[0] == c] or [0.0]) for c in sorted(calls)]
+    out["qc"] = {"feedback": bool(getattr(sim, "qc_feedback", False)), "stop_n": len(stops),
+                 "stop_sum_s": float(sum(x[2] for x in stops)),
+                 "stop_ld_s": float(sum(x[2] for x in stops if x[4] == "LD")),
+                 "stop_ds_s": float(sum(x[2] for x in stops if x[4] == "DS")),
+                 "stop_s": _stats([x[2] for x in stops]),
+                 "calls": len(vdel), "vessel_delay_s": _stats(vdel),
+                 "vessel_delayed_share": float(np.mean([v > 1e-6 for v in vdel])) if vdel else 0.0}
     span = w1 - w0
     cr = {}
     for v, name in ((SEA, "sea_yc"), (LAND, "land_yc")):
@@ -129,4 +146,11 @@ def flat(m: dict) -> dict:
         "solve_max_s": m.get("planner", {}).get("solve_max_s", 0.0),
         "optimal_share": m.get("planner", {}).get("optimal_share", np.nan),
         "fallbacks": m.get("planner", {}).get("fallbacks", 0),
+        "qc_stop_n": m.get("qc", {}).get("stop_n", 0),
+        "qc_stop_min": m.get("qc", {}).get("stop_sum_s", 0.0) / 60,
+        "qc_stop_ld_min": m.get("qc", {}).get("stop_ld_s", 0.0) / 60,
+        "qc_stop_ds_min": m.get("qc", {}).get("stop_ds_s", 0.0) / 60,
+        "vessel_delay_mean_min": m.get("qc", {}).get("vessel_delay_s", {}).get("mean", 0.0) / 60,
+        "vessel_delay_max_min": m.get("qc", {}).get("vessel_delay_s", {}).get("max", 0.0) / 60,
+        "vessel_delayed_share": m.get("qc", {}).get("vessel_delayed_share", 0.0),
     }

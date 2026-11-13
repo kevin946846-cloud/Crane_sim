@@ -21,7 +21,10 @@ T975 = {1: 12.706, 2: 4.303, 3: 3.182, 4: 2.776, 5: 2.571, 6: 2.447, 7: 2.365, 8
 KEYS = ["dwell_mean_min", "dwell_p95_min", "wait_mean_min", "dwell_rh_mean_min", "sea_late_n", "sea_late_sum_min",
         "agv_wait_mean_s", "util_sea", "util_land", "util_sea_main", "util_land_main", "rh_n", "rh_by_sea", "rh_pre",
         "bg_delay_sea_min", "bg_delay_land_min", "bg_overdue_land", "plans", "solve_mean_s", "solve_max_s",
-        "optimal_share", "fallbacks", "run_s", "trucks"]
+        "optimal_share", "fallbacks", "run_s", "trucks",
+        # QC feedback (2026-11-13): quay crane stops caused by this block, vessel completion delay
+        "qc_stop_n", "qc_stop_min", "qc_stop_ld_min", "qc_stop_ds_min", "vessel_delay_mean_min",
+        "vessel_delay_max_min", "vessel_delayed_share"]
 PAIRS = [("P2", "P1"), ("P3", "P1"), ("P4", "P1"), ("P4", "P2"), ("P4", "P3"), ("P2", "P3"),
          # ablation: rolling plan without seaside help (P2L, P4L) and what the seaside help adds
          ("P2L", "P1"), ("P4L", "P1"), ("P2", "P2L"), ("P4", "P4L"), ("P4L", "P2L")]
@@ -112,19 +115,21 @@ def main():
     summ["n_seeds"] = main_df.groupby(["load", "policy"]).size()
     summ.round(3).to_csv(res / "summary_main.csv", encoding="utf-8-sig")
     pm = paired(main_df, ["dwell_mean_min", "dwell_p95_min", "wait_mean_min", "dwell_rh_mean_min",
-                          "sea_late_sum_min", "sea_late_n", "util_land", "util_sea"])
+                          "sea_late_sum_min", "sea_late_n", "util_land", "util_sea",
+                          "qc_stop_min", "qc_stop_n", "vessel_delay_mean_min"])
     pm.round(3).to_csv(res / "paired_main.csv", index=False, encoding="utf-8-sig")
     sens = df.groupby(["bg_due_min", "load", "policy"])["dwell_mean_min"].mean().unstack("policy")
     sens.round(2).to_csv(res / "sensitivity_dwell.csv", encoding="utf-8-sig")
-    ps = paired(df, ["dwell_mean_min", "sea_late_sum_min"])
+    ps = paired(df, ["dwell_mean_min", "sea_late_sum_min"] + (["qc_stop_min", "vessel_delay_mean_min"] if "qc_stop_min" in df else []))
     ps.round(3).to_csv(res / "sensitivity_paired.csv", index=False, encoding="utf-8-sig")
     wl = welch(folder)
     wl.round(3).to_csv(res / "welch.csv", index=False, encoding="utf-8-sig")
     pd.set_option("display.width", 220)
     print("runs:", len(df), df.groupby("bg_due_min").size().to_dict())
-    print(summ[["dwell_mean_min", "dwell_p95_min", "sea_late_sum_min", "util_land", "util_sea", "rh_by_sea",
-                "rh_pre", "solve_mean_s", "solve_max_s", "optimal_share", "fallbacks", "n_seeds"]].round(2).to_string())
-    show = pm[pm.measure.isin(["dwell_mean_min", "sea_late_sum_min"])]
+    cols = ["dwell_mean_min", "dwell_p95_min", "sea_late_sum_min", "qc_stop_min", "vessel_delay_mean_min", "util_land",
+            "util_sea", "rh_by_sea", "rh_pre", "solve_mean_s", "solve_max_s", "optimal_share", "fallbacks", "n_seeds"]
+    print(summ[[c for c in cols if c in summ]].round(2).to_string())
+    show = pm[pm.measure.isin(["dwell_mean_min", "sea_late_sum_min", "qc_stop_min", "vessel_delay_mean_min"])]
     print(show[["load", "pair", "measure", "n", "mean_diff", "ci95_half", "rel_pct", "significant", "wins"]].round(2).to_string(index=False))
     print(sens.round(1).to_string())
 

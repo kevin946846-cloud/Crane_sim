@@ -14,5 +14,5 @@ BG_DUE_SENSITIVITY = (30, 120)       # reported next to the 60-minute results
 SEEDS = tuple(range(1, 11))
 WARMUP_H = 4.0                       # to be confirmed by Welch's method in the pilot (stage 6)
 MEASURE_H = 48.0
-SEA_WINDOW_S = 600                   # seaside time window W
+SEA_WINDOW_S = 600                   # v1 seaside window W; since 2026-11-13 windows come from the QC tolerance (generator)
 POLICIES = ("P1", "P2", "P3", "P4")

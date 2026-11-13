@@ -136,3 +136,47 @@ def test_background_work_by_own_crane_and_never_before_overdue_rule(runs):
             if tk.crane == LAND and tk.kind in ("GI", "GO", "R"):
                 overdue = [g for g in land_bg if g.b < tk.dispatch - 1 and g.dispatch > tk.dispatch]
                 assert not overdue, (tk.id, overdue[0].id)
+
+
+# ---------------------------------------------------------------- QC feedback (2026-11-13)
+def test_qc_late_moves_later_lifts_of_the_same_qc_only():
+    from tarm.sim.engine import Simulator
+    from tarm.policies import P1
+    sc = generate(3, 0.9, warmup_h=1, measure_h=6, tail_h=1)
+    sim = Simulator(sc, P1())
+    by_qc = {}
+    for t in sim.tasks.values():
+        if t.qc:
+            by_qc.setdefault(t.qc, []).append(t)
+    q, lifts = max(by_qc.items(), key=lambda kv: len(kv[1]))
+    lifts.sort(key=lambda t: t.qc_time)
+    first, later = lifts[0], lifts[1:]
+    other = next(t for qq, ts in by_qc.items() if qq != q for t in ts)
+    before = {t.id: (t.qc_time, t.a, t.b, t.agv_arrival) for t in sim.tasks.values() if t.qc}
+    sim._qc_late(first, 100.0)
+    for t in later:
+        assert t.qc_time == pytest.approx(before[t.id][0] + 100)
+        if before[t.id][3] > sim.t:
+            assert (t.a, t.b, t.agv_arrival) == pytest.approx(tuple(x + 100 for x in before[t.id][1:]))
+    assert first.qc_time == before[first.id][0]
+    assert (other.qc_time, other.a) == before[other.id][:2]
+    assert sim.qc_stops == [(0.0, q, 100.0, first.id, first.kind)]
+    a = [sim.tasks[i].a for i in sim.sea_order]
+    assert a == sorted(a)
+
+
+def test_qc_stops_match_their_rules_and_can_be_switched_off():
+    from tarm.policies import P1
+    sc = generate(2, 1.0, warmup_h=2, measure_h=12, tail_h=1)
+    off = simulate(sc, P1(), qc_feedback=False)
+    assert off.qc_stops == []
+    on = simulate(sc, P1())
+    assert on.qc_stops, "a loaded day should stop some QC"
+    for t, q, d, tid, kind in on.qc_stops:
+        tk = on.tasks[tid]
+        assert d > 0 and tk.qc == q and tk.kind == kind
+        if kind == "DS":                       # handover later than the platform buffer
+            assert t == pytest.approx(tk.pick_start)
+            assert tk.pick_start - tk.agv_arrival - on.ds_buffer == pytest.approx(d)
+        else:                                  # box at the QC after its QC time (noticed in the tick it ends)
+            assert tk.end - 1.0 - EPS <= t <= tk.end + EPS

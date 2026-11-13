@@ -36,8 +36,10 @@ class SeaTask:
     call_id: str
     qc_time: float       # when the QC handles this box (DS: QC done, LD: QC needs it)
     a: float             # planned AGV arrival at the block = earliest start of the YC task
-    b: float             # latest start (a + W)
+    b: float             # window end = what the QC tolerates (DS: a + platform buffer; LD: QC deadline
+                         # = QC time - AGV trip - drop); a + W when the parameter file has no QC block
     agv_arrival: float   # realised AGV arrival in the simulation
+    qc: str = ""         # quay crane of this lift ("<call>-Q<k>"); its later lifts wait when this one is late
 
 
 @dataclass
@@ -81,6 +83,7 @@ class Scenario:
     crane_start: dict
     measure_s: float = 0.0           # statistics window = [warmup_s, warmup_s + measure_s)
     bg_tasks: list = field(default_factory=list)   # background crane work (independent of load and policy)
+    qc_link: dict = field(default_factory=dict)    # QC feedback constants: travel_ld_s, ds_buffer_s
 
     def summary(self) -> dict:
         jobs = [j for t in self.trucks for j in t.jobs]
@@ -107,6 +110,11 @@ def _sea(rng: np.random.Generator, P: dict, horizon: float) -> list[SeaTask]:
     C, S = P["calls"], P["sea"]
     W = float(S["window_W_s"])
     sd = float(S["agv_noise_sd_s"])
+    Q = P.get("qc")
+    if Q:                                   # windows from the QC's tolerance (team decision 2026-11-13)
+        from ..geometry import Params
+        ds_buffer = Q["ds_buffer_lifts"] * Q["cycle_s"]["DS"]
+        ld_margin = float(S["ds_agv_after_qc_s"][24]) + Params().handling["agv"][1]   # AGV trip + drop
     ds_lag = median_q(S["ds_agv_after_qc_s"])
     ld_lead = median_q(S["ld_lead_before_qc_s"])
     p_blk = C["block_share_of_call"]
@@ -159,11 +167,35 @@ def _sea(rng: np.random.Generator, P: dict, horizon: float) -> list[SeaTask]:
             a = qt + ds_lag if kind == "DS" else qt - ld_lead
             noise = float(np.clip(rng.normal(0, sd), -3 * sd, 3 * sd)) if sd > 0 else 0.0
             n += 1
-            tasks.append(SeaTask(f"S{n:05d}", kind, int(bay), f"C{ci + 1:03d}", float(qt), float(a), float(a + W),
+            if Q:
+                b = a + ds_buffer if kind == "DS" else qt - ld_margin
+            else:
+                b = a + W
+            tasks.append(SeaTask(f"S{n:05d}", kind, int(bay), f"C{ci + 1:03d}", float(qt), float(a), float(b),
                                  float(a + noise)))
     tasks = [t for t in tasks if 0 <= t.a < horizon]
     tasks.sort(key=lambda x: x.a)
     return tasks
+
+
+def _assign_qcs(rng: np.random.Generator, P: dict, sea: list) -> dict:
+    """Quay crane of every seaside lift (own stream, so the seaside tasks stay as they were) and the constants
+    of the QC feedback. A call gets k cranes (data share); this block's lifts are spread over them at random.
+      travel_ld_s  block -> QC trip of a loaded AGV (p25 of QC -> block, i.e. driving without queueing):
+                   a loading box must leave the block by QC time - travel_ld_s
+      ds_buffer_s  platform slots x mean DS cycle: a discharge handover may be this late before the QC stops"""
+    Q = P.get("qc")
+    if not Q:
+        return {}
+    keys, probs = zip(*sorted(Q["qcs_share"].items()))
+    probs = np.array(probs) / np.sum(probs)
+    k_of = {}
+    for t in sea:
+        if t.call_id not in k_of:
+            k_of[t.call_id] = int(keys[rng.choice(len(keys), p=probs)])
+        t.qc = f"{t.call_id}-Q{int(rng.integers(k_of[t.call_id])) + 1}"
+    return {"travel_ld_s": float(P["sea"]["ds_agv_after_qc_s"][24]),
+            "ds_buffer_s": float(Q["ds_buffer_lifts"] * Q["cycle_s"]["DS"])}
 
 
 # ---------------------------------------------------------------- trucks --------------------------------------
@@ -250,9 +282,10 @@ def generate(seed: int, load: float = BASE_LOAD, params: dict | None = None, war
     P = params or load_params()
     horizon = (warmup_h + measure_h + tail_h) * 3600
     # independent streams (children of one seed sequence; adding a child leaves the others unchanged)
-    sea_rng, truck_rng, bg_rng = (np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(3))
+    sea_rng, truck_rng, bg_rng, qc_rng = (np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(4))
     sea = _sea(sea_rng, P, horizon)
+    qc_link = _assign_qcs(qc_rng, P, sea)
     trucks = _trucks(truck_rng, P, horizon, load, start_dow, start_hour)
     bg = _background(bg_rng, P, horizon, start_hour, bg_due_min) if background else []
     return Scenario(seed, load, horizon, warmup_h * 3600, start_dow, start_hour, sea, trucks,
-                    crane_start={"1": 2.0, "2": 39.0}, measure_s=measure_h * 3600, bg_tasks=bg)
+                    crane_start={"1": 2.0, "2": 39.0}, measure_s=measure_h * 3600, bg_tasks=bg, qc_link=qc_link)

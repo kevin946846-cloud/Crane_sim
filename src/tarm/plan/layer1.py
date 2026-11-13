@@ -3,8 +3,10 @@
 The generator gives each seaside task a nominal AGV arrival at the block derived from the QC time
 (DS: QC done + lag, LD: QC needs it - lead). Real AGVs are dispatched so that they meet a ready yard
 crane, so the planned windows must respect the seaside crane's capacity. A plan returns, per seaside
-task, the planned AGV arrival a, the window end b = a + W and the realised AGV arrival
-(planned + the task's own noise, so common random numbers are kept).
+task, the planned AGV arrival a, the window end b and the realised AGV arrival (planned + the task's own
+noise, so common random numbers are kept). The window end comes from what the QC tolerates (generator):
+DS: b = a + the platform buffer, so it moves with the planned AGV; LD: b = the QC deadline (QC time - AGV
+trip - drop), fixed, so a plan that moves an LD later only shortens its window.
 
 ``sea_plan_edd``: earliest-due-date forward pass. Tasks in nominal order; each crane start is the later
 of its nominal start and the moment the seaside crane is free and has travelled to the pick position.
@@ -21,6 +23,11 @@ def _lead(task, p: Params) -> float:
     return task.lam1 + abs(task.l2 - task.l1) * p.t_hat if task.kind == "LD" else 0.0
 
 
+def _b_out(s, a: float) -> float:
+    """Planned window end for task s planned at AGV time a: LD keeps its QC deadline, DS moves with a."""
+    return s.b if s.kind == "LD" else a + (s.b - s.a)
+
+
 def sea_plan_edd(scenario, p: Params | None = None) -> dict:
     p = p or Params()
     pos = float(scenario.crane_start["1"])
@@ -31,7 +38,7 @@ def sea_plan_edd(scenario, p: Params | None = None) -> dict:
         lead = _lead(tk, p)
         start = max(s.a - lead, free + abs(pos - tk.l1) * p.t_hat)
         a = start + lead
-        out[s.id] = (a, a + (s.b - s.a), a + (s.agv_arrival - s.a))
+        out[s.id] = (a, _b_out(s, a), a + (s.agv_arrival - s.a))
         free, pos = start + tk.h(p), tk.l2
     return out
 
@@ -49,7 +56,7 @@ _CACHE: dict = {}
 
 
 def _key(scenario, p, *args):
-    sig = tuple((s.id, round(s.a, 3), s.bay, s.kind) for s in scenario.sea_tasks)
+    sig = tuple((s.id, round(s.a, 3), round(s.b, 3), s.bay, s.kind) for s in scenario.sea_tasks)
     return (scenario.seed, hash(sig), repr(p), args)
 
 
@@ -126,7 +133,7 @@ def _sea_plan_mpetd(scenario, p, chunk_h, swap_window_s, solver, time_limit_s, r
     out = {}
     for s in tasks:
         a = S_all[s.id] + lead[s.id]
-        out[s.id] = (a, a + W[s.id], a + (s.agv_arrival - s.a))
+        out[s.id] = (a, _b_out(s, a), a + (s.agv_arrival - s.a))
     return out
 
 

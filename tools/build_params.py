@@ -166,6 +166,14 @@ def main(src: Path, dst: Path):
     # moves, ...: every YC job that is not DS, LD, GI, GO or a GO rehandle), per crane side
     rng = np.random.default_rng(SEED + 3)
     P["background"] = background(Y, days)
+    # added 2026-11-13: quay cranes per call and the mean QC lift cycle (start to start), for the QC
+    # feedback (a late yard delays its QC and the QC's later lifts)
+    rng = np.random.default_rng(SEED + 4)
+    P["qc"] = {
+        "qcs_share": ps({k: v for k, v in C["qcs_share"].items() if k.isdigit()}),
+        "cycle_s": {t: round(float(np.mean(pq(Q["start_interval_s"][t]))), 1) for t in ("DS", "LD")},
+        "ds_buffer_lifts": 2,           # platform slots: a late DS handover stops the QC only beyond this
+    }
     dst.parent.mkdir(parents=True, exist_ok=True)
     dst.write_text(json.dumps(P, ensure_ascii=False, indent=1), encoding="utf-8")
     print("written", dst)
