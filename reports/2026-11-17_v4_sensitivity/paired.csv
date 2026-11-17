@@ -1,0 +1,435 @@
+setting,compare,load,measure,mean_diff,ci95_half,n,wins,significant
+buffer 1,P1: setting - base,0.9,dwell_mean_min,1.1512805248309188,5.0207679295858965,10,4,False
+buffer 1,P1: setting - base,0.9,qc_stop_min,64.42713889387642,42.73349269278512,10,2,True
+buffer 1,P1: setting - base,0.9,ldrh_stop_min,2.19785470534529,9.26634085922303,10,4,False
+buffer 1,P1: setting - base,0.9,rh_by_sea,0.0,0.0,10,0,False
+buffer 1,P1: setting - base,0.9,rh_pre,0.0,0.0,10,0,False
+buffer 1,P1: setting - base,0.9,ldrh_by_land,0.0,0.0,10,0,False
+buffer 1,P1: setting - base,0.9,sea_late_n,15.5,6.601268923472214,10,0,True
+buffer 1,P1: setting - base,1.0,dwell_mean_min,-0.6736123573545154,6.733554698657696,10,4,False
+buffer 1,P1: setting - base,1.0,qc_stop_min,89.10731201885287,123.5096598226821,10,2,False
+buffer 1,P1: setting - base,1.0,ldrh_stop_min,-5.455746540677204,8.268278557302752,10,7,False
+buffer 1,P1: setting - base,1.0,rh_by_sea,0.0,0.0,10,0,False
+buffer 1,P1: setting - base,1.0,rh_pre,0.0,0.0,10,0,False
+buffer 1,P1: setting - base,1.0,ldrh_by_land,0.0,0.0,10,0,False
+buffer 1,P1: setting - base,1.0,sea_late_n,18.8,13.110930468887398,10,2,True
+buffer 1,P2: setting - base,0.9,dwell_mean_min,-0.4878829815790546,2.8664856895646382,10,6,False
+buffer 1,P2: setting - base,0.9,qc_stop_min,107.52897078174708,50.34643442176366,10,0,True
+buffer 1,P2: setting - base,0.9,ldrh_stop_min,3.474269728385232,7.320577355293317,10,5,False
+buffer 1,P2: setting - base,0.9,rh_by_sea,-3.7,3.1998395522275795,10,8,True
+buffer 1,P2: setting - base,0.9,rh_pre,0.0,0.0,10,0,False
+buffer 1,P2: setting - base,0.9,ldrh_by_land,-0.4,2.9046131308661396,10,4,False
+buffer 1,P2: setting - base,0.9,sea_late_n,23.6,8.464972335453908,10,0,True
+buffer 1,P2: setting - base,1.0,dwell_mean_min,-2.093108769196448,3.610234889663389,10,7,False
+buffer 1,P2: setting - base,1.0,qc_stop_min,71.92041429394146,28.048337278301723,10,0,True
+buffer 1,P2: setting - base,1.0,ldrh_stop_min,-4.048390496421936,6.458359191312367,10,7,False
+buffer 1,P2: setting - base,1.0,rh_by_sea,0.0,3.975518180061562,10,4,False
+buffer 1,P2: setting - base,1.0,rh_pre,0.0,0.0,10,0,False
+buffer 1,P2: setting - base,1.0,ldrh_by_land,-0.2,1.537864285299584,10,4,False
+buffer 1,P2: setting - base,1.0,sea_late_n,22.1,5.950870662348493,10,0,True
+buffer 1,P4: setting - base,0.9,dwell_mean_min,0.47593904781895413,1.6127309216276695,10,4,False
+buffer 1,P4: setting - base,0.9,qc_stop_min,117.34292390315537,81.50981330255871,10,1,True
+buffer 1,P4: setting - base,0.9,ldrh_stop_min,4.938173307605686,11.035698391764564,10,2,False
+buffer 1,P4: setting - base,0.9,rh_by_sea,-1.6,5.948481809672112,10,7,False
+buffer 1,P4: setting - base,0.9,rh_pre,0.5,1.5905647424735654,10,3,False
+buffer 1,P4: setting - base,0.9,ldrh_by_land,0.8,1.6450337868870657,10,3,False
+buffer 1,P4: setting - base,0.9,sea_late_n,23.0,8.51719681585438,10,0,True
+buffer 1,P4: setting - base,1.0,dwell_mean_min,1.5461670949233404,4.980223373369206,10,4,False
+buffer 1,P4: setting - base,1.0,qc_stop_min,65.14055728090952,95.23429920884314,10,2,False
+buffer 1,P4: setting - base,1.0,ldrh_stop_min,0.3723245163636058,9.056522855420305,10,4,False
+buffer 1,P4: setting - base,1.0,rh_by_sea,0.0,3.8887691626014522,10,5,False
+buffer 1,P4: setting - base,1.0,rh_pre,1.5,2.0020084415406445,10,3,False
+buffer 1,P4: setting - base,1.0,ldrh_by_land,0.1,2.4420755188978083,10,4,False
+buffer 1,P4: setting - base,1.0,sea_late_n,23.8,11.2333348280909,10,0,True
+buffer 1,P4L: setting - base,0.9,dwell_mean_min,0.245870789946094,2.8312902308713164,10,5,False
+buffer 1,P4L: setting - base,0.9,qc_stop_min,116.76972544327796,65.77550899628321,10,0,True
+buffer 1,P4L: setting - base,0.9,ldrh_stop_min,4.686258145468345,6.260837836747924,10,3,False
+buffer 1,P4L: setting - base,0.9,rh_by_sea,0.0,0.0,10,0,False
+buffer 1,P4L: setting - base,0.9,rh_pre,0.6,1.3572,10,3,False
+buffer 1,P4L: setting - base,0.9,ldrh_by_land,0.0,0.0,10,0,False
+buffer 1,P4L: setting - base,0.9,sea_late_n,25.4,7.712944589454795,10,0,True
+buffer 1,P4L: setting - base,1.0,dwell_mean_min,-3.0413131357374104,4.413593709530764,10,7,False
+buffer 1,P4L: setting - base,1.0,qc_stop_min,87.01357615160506,71.0473524302794,10,0,True
+buffer 1,P4L: setting - base,1.0,ldrh_stop_min,2.878048533497544,6.473339908919923,10,4,False
+buffer 1,P4L: setting - base,1.0,rh_by_sea,0.0,0.0,10,0,False
+buffer 1,P4L: setting - base,1.0,rh_pre,-0.3,1.6536510998393825,10,4,False
+buffer 1,P4L: setting - base,1.0,ldrh_by_land,0.0,0.0,10,0,False
+buffer 1,P4L: setting - base,1.0,sea_late_n,23.8,8.126427170657472,10,0,True
+buffer 3,P1: setting - base,0.9,dwell_mean_min,2.988684814821031,3.75119593269185,10,4,False
+buffer 3,P1: setting - base,0.9,qc_stop_min,-25.94732196751439,30.687433660716767,10,9,False
+buffer 3,P1: setting - base,0.9,ldrh_stop_min,7.14956100265821,14.894932188936565,10,5,False
+buffer 3,P1: setting - base,0.9,rh_by_sea,0.0,0.0,10,0,False
+buffer 3,P1: setting - base,0.9,rh_pre,0.0,0.0,10,0,False
+buffer 3,P1: setting - base,0.9,ldrh_by_land,0.0,0.0,10,0,False
+buffer 3,P1: setting - base,0.9,sea_late_n,-7.8,4.393950768954972,10,10,True
+buffer 3,P1: setting - base,1.0,dwell_mean_min,3.861422034420614,6.492022577664207,10,3,False
+buffer 3,P1: setting - base,1.0,qc_stop_min,-50.7493602348379,49.14187680550388,10,8,True
+buffer 3,P1: setting - base,1.0,ldrh_stop_min,5.0888618171345605,6.297486251652096,10,3,False
+buffer 3,P1: setting - base,1.0,rh_by_sea,0.0,0.0,10,0,False
+buffer 3,P1: setting - base,1.0,rh_pre,0.0,0.0,10,0,False
+buffer 3,P1: setting - base,1.0,ldrh_by_land,0.0,0.0,10,0,False
+buffer 3,P1: setting - base,1.0,sea_late_n,-9.7,3.537377158291154,10,10,True
+buffer 3,P2: setting - base,0.9,dwell_mean_min,0.3847280835269931,1.4663735215677827,10,4,False
+buffer 3,P2: setting - base,0.9,qc_stop_min,-40.60346117565315,47.24332002095031,10,6,False
+buffer 3,P2: setting - base,0.9,ldrh_stop_min,-1.3384172843165767,5.628479053212899,10,4,False
+buffer 3,P2: setting - base,0.9,rh_by_sea,-4.5,3.167697491870081,10,8,True
+buffer 3,P2: setting - base,0.9,rh_pre,0.0,0.0,10,0,False
+buffer 3,P2: setting - base,0.9,ldrh_by_land,0.5,1.4794548320242829,10,4,False
+buffer 3,P2: setting - base,0.9,sea_late_n,-9.6,6.703395008501289,10,7,True
+buffer 3,P2: setting - base,1.0,dwell_mean_min,1.0547961316193795,2.6423364649322303,10,4,False
+buffer 3,P2: setting - base,1.0,qc_stop_min,-2.8415685901425305,70.46548685777947,10,6,False
+buffer 3,P2: setting - base,1.0,ldrh_stop_min,-0.7210751192060336,11.27982165998661,10,2,False
+buffer 3,P2: setting - base,1.0,rh_by_sea,-0.6,3.8476170079673997,10,6,False
+buffer 3,P2: setting - base,1.0,rh_pre,0.0,0.0,10,0,False
+buffer 3,P2: setting - base,1.0,ldrh_by_land,1.5,1.2728985034165134,10,1,True
+buffer 3,P2: setting - base,1.0,sea_late_n,-6.1,6.6373416998072345,10,8,False
+buffer 3,P4: setting - base,0.9,dwell_mean_min,0.027439483567800238,2.947392965616522,10,4,False
+buffer 3,P4: setting - base,0.9,qc_stop_min,-45.11592978358185,58.764396350969335,10,7,False
+buffer 3,P4: setting - base,0.9,ldrh_stop_min,3.3044634913117563,7.08699642209002,10,4,False
+buffer 3,P4: setting - base,0.9,rh_by_sea,0.8,4.181812066556793,10,5,False
+buffer 3,P4: setting - base,0.9,rh_pre,-0.8,1.2064000000000001,10,5,False
+buffer 3,P4: setting - base,0.9,ldrh_by_land,0.6,2.527868635827424,10,3,False
+buffer 3,P4: setting - base,0.9,sea_late_n,-9.4,5.674570137023596,10,8,True
+buffer 3,P4: setting - base,1.0,dwell_mean_min,0.4002354263923065,2.110667478277953,10,4,False
+buffer 3,P4: setting - base,1.0,qc_stop_min,-79.74446972118844,77.15923188880859,10,8,True
+buffer 3,P4: setting - base,1.0,ldrh_stop_min,-3.1734718313386168,11.301778989801246,10,7,False
+buffer 3,P4: setting - base,1.0,rh_by_sea,1.3,4.99065987220127,10,3,False
+buffer 3,P4: setting - base,1.0,rh_pre,0.0,1.8774448593767006,10,4,False
+buffer 3,P4: setting - base,1.0,ldrh_by_land,0.9,2.5779744063896364,10,3,False
+buffer 3,P4: setting - base,1.0,sea_late_n,-9.1,7.670444631180124,10,9,True
+buffer 3,P4L: setting - base,0.9,dwell_mean_min,0.5720931289291871,3.539085879952532,10,6,False
+buffer 3,P4L: setting - base,0.9,qc_stop_min,-33.23076544517197,26.552008109692085,10,8,True
+buffer 3,P4L: setting - base,0.9,ldrh_stop_min,-1.7880475613903943,8.821422335488519,10,4,False
+buffer 3,P4L: setting - base,0.9,rh_by_sea,0.0,0.0,10,0,False
+buffer 3,P4L: setting - base,0.9,rh_pre,0.3,0.757760621832515,10,1,False
+buffer 3,P4L: setting - base,0.9,ldrh_by_land,0.0,0.0,10,0,False
+buffer 3,P4L: setting - base,0.9,sea_late_n,-7.5,4.063913114228699,10,9,True
+buffer 3,P4L: setting - base,1.0,dwell_mean_min,1.0950280183233645,5.946517778849047,10,6,False
+buffer 3,P4L: setting - base,1.0,qc_stop_min,-68.04543387339774,34.78776166869832,10,10,True
+buffer 3,P4L: setting - base,1.0,ldrh_stop_min,-1.6996560091663917,2.705220066331708,10,6,False
+buffer 3,P4L: setting - base,1.0,rh_by_sea,0.0,0.0,10,0,False
+buffer 3,P4L: setting - base,1.0,rh_pre,-0.4,1.3146439213718673,10,4,False
+buffer 3,P4L: setting - base,1.0,ldrh_by_land,0.0,0.0,10,0,False
+buffer 3,P4L: setting - base,1.0,sea_late_n,-13.5,6.201621352517421,10,10,True
+lead 15 min,P3: setting - base,0.75,dwell_mean_min,-0.5658646383280598,1.3789639512607343,10,7,False
+lead 15 min,P3: setting - base,0.75,qc_stop_min,-3.3762454084154228,54.56728958395544,10,5,False
+lead 15 min,P3: setting - base,0.75,ldrh_stop_min,-4.122468483659761,6.391017553256449,10,7,False
+lead 15 min,P3: setting - base,0.75,rh_by_sea,0.0,0.0,10,0,False
+lead 15 min,P3: setting - base,0.75,rh_pre,29.5,8.644734131250075,10,0,True
+lead 15 min,P3: setting - base,0.75,ldrh_by_land,0.0,0.0,10,0,False
+lead 15 min,P3: setting - base,0.75,sea_late_n,2.2,7.523393712946306,10,4,False
+lead 15 min,P3: setting - base,0.9,dwell_mean_min,0.06596102405629853,4.845559808459537,10,5,False
+lead 15 min,P3: setting - base,0.9,qc_stop_min,-4.901671142045783,82.16504978853769,10,4,False
+lead 15 min,P3: setting - base,0.9,ldrh_stop_min,0.012904228743848556,14.359574137513475,10,5,False
+lead 15 min,P3: setting - base,0.9,rh_by_sea,0.0,0.0,10,0,False
+lead 15 min,P3: setting - base,0.9,rh_pre,26.3,9.60898972629277,10,0,True
+lead 15 min,P3: setting - base,0.9,ldrh_by_land,0.0,0.0,10,0,False
+lead 15 min,P3: setting - base,0.9,sea_late_n,-1.1,9.389949224569856,10,5,False
+lead 15 min,P3: setting - base,1.0,dwell_mean_min,-2.3054310128886932,5.23638365328604,10,7,False
+lead 15 min,P3: setting - base,1.0,qc_stop_min,-15.025738413327508,32.2918580093553,10,5,False
+lead 15 min,P3: setting - base,1.0,ldrh_stop_min,-4.538432376196576,4.2719493494150145,10,6,True
+lead 15 min,P3: setting - base,1.0,rh_by_sea,0.0,0.0,10,0,False
+lead 15 min,P3: setting - base,1.0,rh_pre,20.5,10.791686735631275,10,0,True
+lead 15 min,P3: setting - base,1.0,ldrh_by_land,0.0,0.0,10,0,False
+lead 15 min,P3: setting - base,1.0,sea_late_n,-1.1,7.633295804565679,10,3,False
+lead 15 min,P4: setting - base,0.75,dwell_mean_min,-0.14780317461690143,2.485687106410026,10,4,False
+lead 15 min,P4: setting - base,0.75,qc_stop_min,-23.88904173841843,53.85404024667621,10,6,False
+lead 15 min,P4: setting - base,0.75,ldrh_stop_min,0.17585770844203008,7.3481210241756,10,4,False
+lead 15 min,P4: setting - base,0.75,rh_by_sea,5.0,7.464219182205195,10,2,False
+lead 15 min,P4: setting - base,0.75,rh_pre,30.5,6.192447351411233,10,0,True
+lead 15 min,P4: setting - base,0.75,ldrh_by_land,-0.4,1.5525810252608396,10,5,False
+lead 15 min,P4: setting - base,0.75,sea_late_n,-2.5,7.594468263150488,10,5,False
+lead 15 min,P4: setting - base,0.9,dwell_mean_min,0.2951086325926024,1.6283753317951652,10,5,False
+lead 15 min,P4: setting - base,0.9,qc_stop_min,12.024766985300406,55.45665138370576,10,5,False
+lead 15 min,P4: setting - base,0.9,ldrh_stop_min,1.570705119670623,3.852510735909758,10,4,False
+lead 15 min,P4: setting - base,0.9,rh_by_sea,8.7,5.479354885385687,10,1,True
+lead 15 min,P4: setting - base,0.9,rh_pre,26.9,5.616667414045449,10,0,True
+lead 15 min,P4: setting - base,0.9,ldrh_by_land,-1.0,2.3117202252867886,10,5,False
+lead 15 min,P4: setting - base,0.9,sea_late_n,2.0,6.869266918674802,10,3,False
+lead 15 min,P4: setting - base,1.0,dwell_mean_min,-0.8310570295569877,1.4683207926105897,10,6,False
+lead 15 min,P4: setting - base,1.0,qc_stop_min,-8.671048136384371,74.70869109238568,10,3,False
+lead 15 min,P4: setting - base,1.0,ldrh_stop_min,1.328796959741458,6.126169332119631,10,5,False
+lead 15 min,P4: setting - base,1.0,rh_by_sea,5.6,5.397291898721061,10,2,True
+lead 15 min,P4: setting - base,1.0,rh_pre,27.1,6.083149384981434,10,0,True
+lead 15 min,P4: setting - base,1.0,ldrh_by_land,-0.8,1.6450337868870657,10,6,False
+lead 15 min,P4: setting - base,1.0,sea_late_n,2.7,10.261327806867879,10,3,False
+lead 30 min,P3: setting - base,0.75,dwell_mean_min,-0.43359412565156175,3.3597759925512602,10,6,False
+lead 30 min,P3: setting - base,0.75,qc_stop_min,-17.030169064025916,67.23438270948647,10,5,False
+lead 30 min,P3: setting - base,0.75,ldrh_stop_min,-1.9720902878848992,3.515246331551742,10,6,False
+lead 30 min,P3: setting - base,0.75,rh_by_sea,0.0,0.0,10,0,False
+lead 30 min,P3: setting - base,0.75,rh_pre,56.8,10.935859626019345,10,0,True
+lead 30 min,P3: setting - base,0.75,ldrh_by_land,0.0,0.0,10,0,False
+lead 30 min,P3: setting - base,0.75,sea_late_n,0.2,6.6915110520718715,10,5,False
+lead 30 min,P3: setting - base,0.9,dwell_mean_min,2.169317422875985,11.293700337848,10,8,False
+lead 30 min,P3: setting - base,0.9,qc_stop_min,4.618014686217824,57.35509565128229,10,6,False
+lead 30 min,P3: setting - base,0.9,ldrh_stop_min,-1.1034067909515908,11.820916431165395,10,6,False
+lead 30 min,P3: setting - base,0.9,rh_by_sea,0.0,0.0,10,0,False
+lead 30 min,P3: setting - base,0.9,rh_pre,45.2,11.349140274047192,10,0,True
+lead 30 min,P3: setting - base,0.9,ldrh_by_land,0.0,0.0,10,0,False
+lead 30 min,P3: setting - base,0.9,sea_late_n,0.2,9.494413987182147,10,4,False
+lead 30 min,P3: setting - base,1.0,dwell_mean_min,2.7602295956252334,5.310149064805076,10,4,False
+lead 30 min,P3: setting - base,1.0,qc_stop_min,0.46744201549934983,55.94970387747016,10,4,False
+lead 30 min,P3: setting - base,1.0,ldrh_stop_min,-5.160855150302842,9.536507205129597,10,6,False
+lead 30 min,P3: setting - base,1.0,rh_by_sea,0.0,0.0,10,0,False
+lead 30 min,P3: setting - base,1.0,rh_pre,32.0,14.017101326593881,10,0,True
+lead 30 min,P3: setting - base,1.0,ldrh_by_land,0.0,0.0,10,0,False
+lead 30 min,P3: setting - base,1.0,sea_late_n,0.0,10.036983371511582,10,4,False
+lead 30 min,P4: setting - base,0.75,dwell_mean_min,0.68326986989806,1.398768583372177,10,3,False
+lead 30 min,P4: setting - base,0.75,qc_stop_min,-9.438644873387933,84.05292078640454,10,5,False
+lead 30 min,P4: setting - base,0.75,ldrh_stop_min,-0.015252686203721666,6.385489345992874,10,3,False
+lead 30 min,P4: setting - base,0.75,rh_by_sea,7.6,7.793603110243682,10,3,False
+lead 30 min,P4: setting - base,0.75,rh_pre,49.5,3.4920865109558776,10,0,True
+lead 30 min,P4: setting - base,0.75,ldrh_by_land,-2.6,2.9241204899935296,10,7,False
+lead 30 min,P4: setting - base,0.75,sea_late_n,-2.5,8.178380487602665,10,5,False
+lead 30 min,P4: setting - base,0.9,dwell_mean_min,0.9101911689981451,3.3113836512860084,10,4,False
+lead 30 min,P4: setting - base,0.9,qc_stop_min,11.062377741090675,42.73059521411913,10,5,False
+lead 30 min,P4: setting - base,0.9,ldrh_stop_min,-2.8257524152478175,6.73500793870967,10,3,False
+lead 30 min,P4: setting - base,0.9,rh_by_sea,13.2,8.320006499997461,10,1,True
+lead 30 min,P4: setting - base,0.9,rh_pre,51.8,7.175291559232975,10,0,True
+lead 30 min,P4: setting - base,0.9,ldrh_by_land,-4.5,2.030207132289708,10,9,True
+lead 30 min,P4: setting - base,0.9,sea_late_n,0.0,5.662534980024406,10,3,False
+lead 30 min,P4: setting - base,1.0,dwell_mean_min,0.8329745344882143,4.635580601502257,10,3,False
+lead 30 min,P4: setting - base,1.0,qc_stop_min,-6.758040671409009,80.29864317703263,10,6,False
+lead 30 min,P4: setting - base,1.0,ldrh_stop_min,0.9402480136460472,10.591025249451056,10,5,False
+lead 30 min,P4: setting - base,1.0,rh_by_sea,15.5,6.79646415424962,10,0,True
+lead 30 min,P4: setting - base,1.0,rh_pre,48.2,10.075426390977208,10,0,True
+lead 30 min,P4: setting - base,1.0,ldrh_by_land,-4.1,2.117921443302371,10,9,True
+lead 30 min,P4: setting - base,1.0,sea_late_n,3.5,11.774235711926273,10,6,False
+rho 10,P4: setting - base,0.9,dwell_mean_min,-0.44246130264686717,2.1804244314747296,10,3,False
+rho 10,P4: setting - base,0.9,qc_stop_min,28.22188227790867,21.43806135993883,10,1,True
+rho 10,P4: setting - base,0.9,ldrh_stop_min,-3.3774933434523335,7.87493565000741,10,5,False
+rho 10,P4: setting - base,0.9,rh_by_sea,-0.7,4.745410283631965,10,2,False
+rho 10,P4: setting - base,0.9,rh_pre,-0.7,1.0144032531493576,10,5,False
+rho 10,P4: setting - base,0.9,ldrh_by_land,-0.1,2.7693466449688087,10,3,False
+rho 10,P4: setting - base,0.9,sea_late_n,0.2,3.213137183501507,10,3,False
+rho 10,P4: setting - base,1.0,dwell_mean_min,-0.8401791239519258,3.6062393447743566,10,4,False
+rho 10,P4: setting - base,1.0,qc_stop_min,-25.9981629415369,69.98010524181316,10,4,False
+rho 10,P4: setting - base,1.0,ldrh_stop_min,-2.5524384103540916,8.580461934427253,10,6,False
+rho 10,P4: setting - base,1.0,rh_by_sea,0.2,4.9764,10,4,False
+rho 10,P4: setting - base,1.0,rh_pre,0.8,1.574398221543711,10,3,False
+rho 10,P4: setting - base,1.0,ldrh_by_land,-0.6,2.527868635827424,10,4,False
+rho 10,P4: setting - base,1.0,sea_late_n,-0.7,10.088114251930337,10,4,False
+rho 1000,P4: setting - base,0.9,dwell_mean_min,0.5751275939167225,1.631590204284487,10,2,False
+rho 1000,P4: setting - base,0.9,qc_stop_min,3.9460888074313814,17.853758287283274,10,2,False
+rho 1000,P4: setting - base,0.9,ldrh_stop_min,0.9493830406101795,2.4173555291392144,10,2,False
+rho 1000,P4: setting - base,0.9,rh_by_sea,0.5,2.963709196260658,10,2,False
+rho 1000,P4: setting - base,0.9,rh_pre,-0.6,1.1284838678510207,10,2,False
+rho 1000,P4: setting - base,0.9,ldrh_by_land,0.3,1.0689794946583402,10,1,False
+rho 1000,P4: setting - base,0.9,sea_late_n,1.0,2.132634052058627,10,1,False
+rho 1000,P4: setting - base,1.0,dwell_mean_min,1.0716294118707275,2.1299659276840512,10,3,False
+rho 1000,P4: setting - base,1.0,qc_stop_min,-5.963799067736846,44.82703405521697,10,3,False
+rho 1000,P4: setting - base,1.0,ldrh_stop_min,-1.811201808063379,3.624538839731533,10,5,False
+rho 1000,P4: setting - base,1.0,rh_by_sea,-1.8,2.5413267715899894,10,6,False
+rho 1000,P4: setting - base,1.0,rh_pre,-0.6,2.000588073542377,10,3,False
+rho 1000,P4: setting - base,1.0,ldrh_by_land,0.3,1.6536510998393825,10,2,False
+rho 1000,P4: setting - base,1.0,sea_late_n,1.1,4.204183920810316,10,3,False
+base,P4 - P1,0.75,dwell_mean_min,-9.526311574854986,4.442255707572011,10,10,True
+base,P4 - P1,0.75,qc_stop_min,-64.71326367663626,82.63967572079362,10,9,False
+base,P4 - P1,0.75,ldrh_stop_min,-20.959263430877975,10.325232587413668,10,10,True
+base,P4 - P1,0.75,rh_by_sea,33.8,9.69000013209494,10,0,True
+base,P4 - P1,0.75,rh_pre,13.7,3.0543980683597876,10,0,True
+base,P4 - P1,0.75,ldrh_by_land,13.9,2.8302633163718176,10,0,True
+base,P4 - P1,0.75,sea_late_n,-7.5,11.879987247467902,10,7,False
+base,P4 - P1,0.9,dwell_mean_min,-20.44592689021207,9.016201852999492,10,10,True
+base,P4 - P1,0.9,qc_stop_min,-71.82169932703809,87.86176419147796,10,8,False
+base,P4 - P1,0.9,ldrh_stop_min,-16.726218979364173,11.391730914300718,10,9,True
+base,P4 - P1,0.9,rh_by_sea,50.8,14.261566679716502,10,0,True
+base,P4 - P1,0.9,rh_pre,11.8,3.6753149742573084,10,0,True
+base,P4 - P1,0.9,ldrh_by_land,12.7,4.358224358612118,10,0,True
+base,P4 - P1,0.9,sea_late_n,-10.9,10.504440510565043,10,7,True
+base,P4 - P1,1.0,dwell_mean_min,-44.99413188515136,15.760073057253498,10,10,True
+base,P4 - P1,1.0,qc_stop_min,-86.27916089361482,92.47670423046323,10,7,False
+base,P4 - P1,1.0,ldrh_stop_min,-21.293126222103815,16.524451417149226,10,8,True
+base,P4 - P1,1.0,rh_by_sea,65.3,12.045371242099598,10,0,True
+base,P4 - P1,1.0,rh_pre,9.9,3.153306968882034,10,0,True
+base,P4 - P1,1.0,ldrh_by_land,11.4,3.7579166355841367,10,0,True
+base,P4 - P1,1.0,sea_late_n,-15.4,9.180240293151371,10,9,True
+base,P4 - P2,0.75,dwell_mean_min,-2.7118510145389285,2.0696458152030965,10,8,True
+base,P4 - P2,0.75,qc_stop_min,18.4096854834671,55.740261220420216,10,4,False
+base,P4 - P2,0.75,ldrh_stop_min,-1.165248814360512,4.641178994590622,10,5,False
+base,P4 - P2,0.75,rh_by_sea,3.7,6.08875425353988,10,4,False
+base,P4 - P2,0.75,rh_pre,13.7,3.0543980683597876,10,0,True
+base,P4 - P2,0.75,ldrh_by_land,-1.7,3.0169423527803776,10,6,False
+base,P4 - P2,0.75,sea_late_n,1.9,8.639471375032155,10,5,False
+base,P4 - P2,0.9,dwell_mean_min,-3.5826793437759035,2.7468624358018148,10,8,True
+base,P4 - P2,0.9,qc_stop_min,8.742943698209052,79.06444307317184,10,5,False
+base,P4 - P2,0.9,ldrh_stop_min,-0.08467046210434397,6.780157016147936,10,6,False
+base,P4 - P2,0.9,rh_by_sea,0.3,3.7404784132514384,10,5,False
+base,P4 - P2,0.9,rh_pre,11.8,3.6753149742573084,10,0,True
+base,P4 - P2,0.9,ldrh_by_land,-0.5,2.112545999499182,10,5,False
+base,P4 - P2,0.9,sea_late_n,0.0,6.3622589698942615,10,5,False
+base,P4 - P2,1.0,dwell_mean_min,-3.6345901155503255,3.222464906231936,10,6,True
+base,P4 - P2,1.0,qc_stop_min,17.243484933008805,96.15994636817764,10,4,False
+base,P4 - P2,1.0,ldrh_stop_min,-2.6598250099714096,9.626928759330228,10,4,False
+base,P4 - P2,1.0,rh_by_sea,0.2,3.9149957037013468,10,5,False
+base,P4 - P2,1.0,rh_pre,9.9,3.153306968882034,10,0,True
+base,P4 - P2,1.0,ldrh_by_land,0.3,2.2379959696120992,10,3,False
+base,P4 - P2,1.0,sea_late_n,-1.1,11.221435239754317,10,6,False
+base,P4 - P4L,0.75,dwell_mean_min,-1.7795691243290634,2.2005483263097902,10,8,False
+base,P4 - P4L,0.75,qc_stop_min,-17.086924961443792,63.59208555900085,10,6,False
+base,P4 - P4L,0.75,ldrh_stop_min,-4.755123314973001,6.157416694560892,10,5,False
+base,P4 - P4L,0.75,rh_by_sea,33.8,9.69000013209494,10,0,True
+base,P4 - P4L,0.75,rh_pre,0.6,2.084097464131656,10,5,False
+base,P4 - P4L,0.75,ldrh_by_land,13.9,2.8302633163718176,10,0,True
+base,P4 - P4L,0.75,sea_late_n,-0.8,7.9781609008592955,10,3,False
+base,P4 - P4L,0.9,dwell_mean_min,-10.292589158043786,5.907867024394019,10,10,True
+base,P4 - P4L,0.9,qc_stop_min,20.496042396311527,57.50010165025419,10,4,False
+base,P4 - P4L,0.9,ldrh_stop_min,-3.4327718326677314,8.201315577201136,10,6,False
+base,P4 - P4L,0.9,rh_by_sea,50.8,14.261566679716502,10,0,True
+base,P4 - P4L,0.9,rh_pre,3.3,1.4717492857141123,10,0,True
+base,P4 - P4L,0.9,ldrh_by_land,12.7,4.358224358612118,10,0,True
+base,P4 - P4L,0.9,sea_late_n,3.3,6.844808511565535,10,4,False
+base,P4 - P4L,1.0,dwell_mean_min,-24.89013114763772,10.213271237749165,10,10,True
+base,P4 - P4L,1.0,qc_stop_min,19.899636546517705,74.35719679327299,10,4,False
+base,P4 - P4L,1.0,ldrh_stop_min,0.04080508980731503,12.82793086542833,10,2,False
+base,P4 - P4L,1.0,rh_by_sea,65.3,12.045371242099598,10,0,True
+base,P4 - P4L,1.0,rh_pre,1.5,2.5735600634141025,10,3,False
+base,P4 - P4L,1.0,ldrh_by_land,11.4,3.7579166355841367,10,0,True
+base,P4 - P4L,1.0,sea_late_n,-1.8,7.175291559232977,10,6,False
+base,P4 - P3,0.75,dwell_mean_min,-5.8679245214333,3.629877082390878,10,10,True
+base,P4 - P3,0.75,qc_stop_min,-55.81070982729331,85.45848191746073,10,8,False
+base,P4 - P3,0.75,ldrh_stop_min,-21.967622502526034,11.307719307776763,10,9,True
+base,P4 - P3,0.75,rh_by_sea,33.8,9.69000013209494,10,0,True
+base,P4 - P3,0.75,rh_pre,-1.3,2.0800016249993654,10,6,False
+base,P4 - P3,0.75,ldrh_by_land,13.9,2.8302633163718176,10,0,True
+base,P4 - P3,0.75,sea_late_n,-7.8,13.010815660826186,10,7,False
+base,P4 - P3,0.9,dwell_mean_min,-19.271413041097357,8.648749782729798,10,10,True
+base,P4 - P3,0.9,qc_stop_min,-70.54674855909734,110.07011182260018,10,7,False
+base,P4 - P3,0.9,ldrh_stop_min,-22.711910600669892,15.708693302144114,10,9,True
+base,P4 - P3,0.9,rh_by_sea,50.8,14.261566679716502,10,0,True
+base,P4 - P3,0.9,rh_pre,-0.1,1.9791602360597282,10,5,False
+base,P4 - P3,0.9,ldrh_by_land,12.7,4.358224358612118,10,0,True
+base,P4 - P3,0.9,sea_late_n,-9.6,11.351143829588274,10,8,False
+base,P4 - P3,1.0,dwell_mean_min,-43.96888835465434,15.666107877856547,10,10,True
+base,P4 - P3,1.0,qc_stop_min,-61.83895808749658,94.23964953809381,10,7,False
+base,P4 - P3,1.0,ldrh_stop_min,-20.93333247880258,13.964956158723124,10,9,True
+base,P4 - P3,1.0,rh_by_sea,65.3,12.045371242099598,10,0,True
+base,P4 - P3,1.0,rh_pre,2.3,2.7816367052510644,10,3,False
+base,P4 - P3,1.0,ldrh_by_land,11.4,3.7579166355841367,10,0,True
+base,P4 - P3,1.0,sea_late_n,-10.5,14.01405909078451,10,7,False
+buffer 1,P4 - P1,0.9,dwell_mean_min,-21.121268367224033,8.438718222437853,10,10,True
+buffer 1,P4 - P1,0.9,qc_stop_min,-18.905914317759112,81.00564910548388,10,5,False
+buffer 1,P4 - P1,0.9,ldrh_stop_min,-13.985900377103778,11.462383096957804,10,7,True
+buffer 1,P4 - P1,0.9,rh_by_sea,49.2,12.291818911780307,10,0,True
+buffer 1,P4 - P1,0.9,rh_pre,12.3,4.371249565055741,10,0,True
+buffer 1,P4 - P1,0.9,ldrh_by_land,13.5,4.552187188594072,10,0,True
+buffer 1,P4 - P1,0.9,sea_late_n,-3.4,9.906997640052206,10,8,False
+buffer 1,P4 - P1,1.0,dwell_mean_min,-42.7743524328735,14.148549091924984,10,10,True
+buffer 1,P4 - P1,1.0,qc_stop_min,-110.24591563155816,93.49053824925005,10,8,True
+buffer 1,P4 - P1,1.0,ldrh_stop_min,-15.465055165063003,12.118127737342412,10,9,True
+buffer 1,P4 - P1,1.0,rh_by_sea,65.3,10.523906212048834,10,0,True
+buffer 1,P4 - P1,1.0,rh_pre,11.4,3.8179510525935236,10,0,True
+buffer 1,P4 - P1,1.0,ldrh_by_land,11.5,4.373849951701589,10,0,True
+buffer 1,P4 - P1,1.0,sea_late_n,-10.4,10.481413637482301,10,6,False
+buffer 1,P4 - P2,0.9,dwell_mean_min,-2.6188573143778955,2.357787922869836,10,7,True
+buffer 1,P4 - P2,0.9,qc_stop_min,18.556896819617357,62.346073082383356,10,3,False
+buffer 1,P4 - P2,0.9,ldrh_stop_min,1.3792331171161092,9.389172565301699,10,3,False
+buffer 1,P4 - P2,0.9,rh_by_sea,2.4,3.949693537478572,10,5,False
+buffer 1,P4 - P2,0.9,rh_pre,12.3,4.371249565055741,10,0,True
+buffer 1,P4 - P2,0.9,ldrh_by_land,0.7,2.9016757158579938,10,4,False
+buffer 1,P4 - P2,0.9,sea_late_n,-0.6,5.439262141136424,10,5,False
+buffer 1,P4 - P2,1.0,dwell_mean_min,0.004685748569462689,5.171244539295041,10,7,False
+buffer 1,P4 - P2,1.0,qc_stop_min,10.463627919976881,67.87468846505861,10,5,False
+buffer 1,P4 - P2,1.0,ldrh_stop_min,1.760890002814134,7.917667954512027,10,3,False
+buffer 1,P4 - P2,1.0,rh_by_sea,0.2,3.2831483914072472,10,4,False
+buffer 1,P4 - P2,1.0,rh_pre,11.4,3.8179510525935236,10,0,True
+buffer 1,P4 - P2,1.0,ldrh_by_land,0.6,2.24180316709563,10,2,False
+buffer 1,P4 - P2,1.0,sea_late_n,0.6,8.29537079581136,10,5,False
+buffer 1,P4 - P4L,0.9,dwell_mean_min,-10.062520900170927,6.090157384723925,10,10,True
+buffer 1,P4 - P4L,0.9,qc_stop_min,21.069240856188962,72.5514253977091,10,4,False
+buffer 1,P4 - P4L,0.9,ldrh_stop_min,-3.1808566705303924,11.141379765783853,10,5,False
+buffer 1,P4 - P4L,0.9,rh_by_sea,49.2,12.291818911780307,10,0,True
+buffer 1,P4 - P4L,0.9,rh_pre,3.2,2.2820180893235706,10,1,True
+buffer 1,P4 - P4L,0.9,ldrh_by_land,13.5,4.552187188594072,10,0,True
+buffer 1,P4 - P4L,0.9,sea_late_n,0.9,7.947102770192418,10,5,False
+buffer 1,P4 - P4L,1.0,dwell_mean_min,-20.302650916976972,7.773438314380634,10,9,True
+buffer 1,P4 - P4L,1.0,qc_stop_min,-1.9733823241778226,69.18273909946251,10,4,False
+buffer 1,P4 - P4L,1.0,ldrh_stop_min,-2.464918927326623,10.880676560207407,10,4,False
+buffer 1,P4 - P4L,1.0,rh_by_sea,65.3,10.523906212048834,10,0,True
+buffer 1,P4 - P4L,1.0,rh_pre,3.3,1.1209015835478153,10,0,True
+buffer 1,P4 - P4L,1.0,ldrh_by_land,11.5,4.373849951701589,10,0,True
+buffer 1,P4 - P4L,1.0,sea_late_n,-1.8,6.4756266229609,10,5,False
+buffer 3,P4 - P1,0.9,dwell_mean_min,-23.407172221465306,8.968306452695868,10,10,True
+buffer 3,P4 - P1,0.9,qc_stop_min,-90.99030714310554,78.86163197490538,10,9,True
+buffer 3,P4 - P1,0.9,ldrh_stop_min,-20.571316490710633,22.879511810987754,10,8,False
+buffer 3,P4 - P1,0.9,rh_by_sea,51.6,11.937036912064903,10,0,True
+buffer 3,P4 - P1,0.9,rh_pre,11.0,3.800040315575612,10,0,True
+buffer 3,P4 - P1,0.9,ldrh_by_land,13.3,4.660793533294518,10,0,True
+buffer 3,P4 - P1,0.9,sea_late_n,-12.5,8.505507686199572,10,9,True
+buffer 3,P4 - P1,1.0,dwell_mean_min,-48.45531849317966,17.919842119556595,10,10,True
+buffer 3,P4 - P1,1.0,qc_stop_min,-115.27427037996536,95.92216501984967,10,8,True
+buffer 3,P4 - P1,1.0,ldrh_stop_min,-29.555459870576993,18.20360147397035,10,10,True
+buffer 3,P4 - P1,1.0,rh_by_sea,66.6,12.05551451577244,10,0,True
+buffer 3,P4 - P1,1.0,rh_pre,9.9,2.9866395899070244,10,0,True
+buffer 3,P4 - P1,1.0,ldrh_by_land,12.3,4.305729527037201,10,0,True
+buffer 3,P4 - P1,1.0,sea_late_n,-14.8,13.898165208400712,10,8,True
+buffer 3,P4 - P2,0.9,dwell_mean_min,-3.939967943735097,2.239305671983155,10,9,True
+buffer 3,P4 - P2,0.9,qc_stop_min,4.2304750902803665,28.575093386519722,10,6,False
+buffer 3,P4 - P2,0.9,ldrh_stop_min,4.558210313523991,9.551387084786631,10,3,False
+buffer 3,P4 - P2,0.9,rh_by_sea,5.6,4.049197629160622,10,3,True
+buffer 3,P4 - P2,0.9,rh_pre,11.0,3.800040315575612,10,0,True
+buffer 3,P4 - P2,0.9,ldrh_by_land,-0.4,1.3984616691207519,10,5,False
+buffer 3,P4 - P2,0.9,sea_late_n,0.2,4.964962614159345,10,3,False
+buffer 3,P4 - P2,1.0,dwell_mean_min,-4.289150820777399,4.629107646750589,10,9,False
+buffer 3,P4 - P2,1.0,qc_stop_min,-59.65941619803709,67.59871552789863,10,7,False
+buffer 3,P4 - P2,1.0,ldrh_stop_min,-5.1122217221039925,5.623917544668676,10,7,False
+buffer 3,P4 - P2,1.0,rh_by_sea,2.1,6.856426769097735,10,5,False
+buffer 3,P4 - P2,1.0,rh_pre,9.9,2.9866395899070244,10,0,True
+buffer 3,P4 - P2,1.0,ldrh_by_land,-0.3,1.8789583177920683,10,5,False
+buffer 3,P4 - P2,1.0,sea_late_n,-4.1,9.025666603636541,10,7,False
+buffer 3,P4 - P4L,0.9,dwell_mean_min,-10.837242803405175,7.951656769914293,10,8,True
+buffer 3,P4 - P4L,0.9,qc_stop_min,8.610878057901648,19.155719298954082,10,3,False
+buffer 3,P4 - P4L,0.9,ldrh_stop_min,1.6597392200344196,5.298590454067423,10,5,False
+buffer 3,P4 - P4L,0.9,rh_by_sea,51.6,11.937036912064903,10,0,True
+buffer 3,P4 - P4L,0.9,rh_pre,2.2,1.7779057792807806,10,1,True
+buffer 3,P4 - P4L,0.9,ldrh_by_land,13.3,4.660793533294518,10,0,True
+buffer 3,P4 - P4L,0.9,sea_late_n,1.4,3.000882110313566,10,2,False
+buffer 3,P4 - P4L,1.0,dwell_mean_min,-25.58492373956878,12.945076373800177,10,9,True
+buffer 3,P4 - P4L,1.0,qc_stop_min,8.200600698727017,30.375400185260958,10,5,False
+buffer 3,P4 - P4L,1.0,ldrh_stop_min,-1.4330107323649102,2.7526757836372355,10,6,False
+buffer 3,P4 - P4L,1.0,rh_by_sea,66.6,12.05551451577244,10,0,True
+buffer 3,P4 - P4L,1.0,rh_pre,1.9,0.9801999999999998,10,0,True
+buffer 3,P4 - P4L,1.0,ldrh_by_land,12.3,4.305729527037201,10,0,True
+buffer 3,P4 - P4L,1.0,sea_late_n,2.6,5.4288,10,3,False
+lead 15 min,P4 - P3,0.75,dwell_mean_min,-5.4498630577221405,2.3737601480151156,10,10,True
+lead 15 min,P4 - P3,0.75,qc_stop_min,-76.32350615729631,69.39276497297001,10,9,True
+lead 15 min,P4 - P3,0.75,ldrh_stop_min,-17.669296310424244,8.769544620108507,10,10,True
+lead 15 min,P4 - P3,0.75,rh_by_sea,38.8,12.452647275178077,10,0,True
+lead 15 min,P4 - P3,0.75,rh_pre,-0.3,6.5736520412933315,10,3,False
+lead 15 min,P4 - P3,0.75,ldrh_by_land,13.5,3.8777890865801345,10,0,True
+lead 15 min,P4 - P3,0.75,sea_late_n,-12.5,9.815041324416317,10,7,True
+lead 15 min,P4 - P3,0.9,dwell_mean_min,-19.042265432561056,9.13700730039045,10,9,True
+lead 15 min,P4 - P3,0.9,qc_stop_min,-53.62031043175115,59.80069054787256,10,8,False
+lead 15 min,P4 - P3,0.9,ldrh_stop_min,-21.154109709743118,9.64074899943128,10,10,True
+lead 15 min,P4 - P3,0.9,rh_by_sea,59.5,13.280891875171637,10,0,True
+lead 15 min,P4 - P3,0.9,rh_pre,0.5,5.803841228014425,10,4,False
+lead 15 min,P4 - P3,0.9,ldrh_by_land,11.7,4.4486,10,0,True
+lead 15 min,P4 - P3,0.9,sea_late_n,-6.5,9.604255358954175,10,6,False
+lead 15 min,P4 - P3,1.0,dwell_mean_min,-42.49451437132263,14.710388537614229,10,10,True
+lead 15 min,P4 - P3,1.0,qc_stop_min,-55.48426781055345,69.30381206115268,10,7,False
+lead 15 min,P4 - P3,1.0,ldrh_stop_min,-15.066103142864545,8.731276925666766,10,10,True
+lead 15 min,P4 - P3,1.0,rh_by_sea,70.9,14.930151989849264,10,0,True
+lead 15 min,P4 - P3,1.0,rh_pre,8.9,7.321569069536939,10,2,True
+lead 15 min,P4 - P3,1.0,ldrh_by_land,10.6,4.424894466538157,10,0,True
+lead 15 min,P4 - P3,1.0,sea_late_n,-6.7,8.443790118187447,10,6,False
+lead 30 min,P4 - P3,0.75,dwell_mean_min,-4.751060525883678,4.441118576740596,10,6,True
+lead 30 min,P4 - P3,0.75,qc_stop_min,-48.21918563665532,63.56655005641812,10,9,False
+lead 30 min,P4 - P3,0.75,ldrh_stop_min,-20.010784900844858,13.556567829112062,10,10,True
+lead 30 min,P4 - P3,0.75,rh_by_sea,41.4,10.712108543139394,10,0,True
+lead 30 min,P4 - P3,0.75,rh_pre,-8.6,11.225234351228485,10,7,False
+lead 30 min,P4 - P3,0.75,ldrh_by_land,11.3,4.4229668278204395,10,0,True
+lead 30 min,P4 - P3,0.75,sea_late_n,-10.5,5.794037435156938,10,10,True
+lead 30 min,P4 - P3,0.9,dwell_mean_min,-20.530539294975195,16.820082161111443,10,8,True
+lead 30 min,P4 - P3,0.9,qc_stop_min,-64.10238550422449,87.57342059583421,10,7,False
+lead 30 min,P4 - P3,0.9,ldrh_stop_min,-24.43425622496612,13.967997397818147,10,9,True
+lead 30 min,P4 - P3,0.9,rh_by_sea,64.0,11.340119893546099,10,0,True
+lead 30 min,P4 - P3,0.9,rh_pre,6.5,10.859955994385981,10,4,False
+lead 30 min,P4 - P3,0.9,ldrh_by_land,8.2,3.7214311440627252,10,0,True
+lead 30 min,P4 - P3,0.9,sea_late_n,-9.8,10.309692107914763,10,7,False
+lead 30 min,P4 - P3,1.0,dwell_mean_min,-45.89614341579135,15.741603107334985,10,10,True
+lead 30 min,P4 - P3,1.0,qc_stop_min,-69.06444077440491,57.14659098706802,10,8,True
+lead 30 min,P4 - P3,1.0,ldrh_stop_min,-14.832229314853691,13.208712951280294,10,8,True
+lead 30 min,P4 - P3,1.0,rh_by_sea,80.8,15.022586706689362,10,0,True
+lead 30 min,P4 - P3,1.0,rh_pre,18.5,11.672397328740997,10,1,True
+lead 30 min,P4 - P3,1.0,ldrh_by_land,7.3,3.2874745869740187,10,0,True
+lead 30 min,P4 - P3,1.0,sea_late_n,-7.0,7.161015514576127,10,6,False
