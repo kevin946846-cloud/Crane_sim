@@ -111,90 +111,132 @@ buffer 3,P4L: setting - base,1.0,rh_by_sea,0.0,0.0,10,0,False
 buffer 3,P4L: setting - base,1.0,rh_pre,-0.4,1.3146439213718673,10,4,False
 buffer 3,P4L: setting - base,1.0,ldrh_by_land,0.0,0.0,10,0,False
 buffer 3,P4L: setting - base,1.0,sea_late_n,-13.5,6.201621352517421,10,10,True
-lead 15 min,P3: setting - base,0.75,dwell_mean_min,-0.5658646383280598,1.3789639512607343,10,7,False
-lead 15 min,P3: setting - base,0.75,qc_stop_min,-3.3762454084154228,54.56728958395544,10,5,False
-lead 15 min,P3: setting - base,0.75,ldrh_stop_min,-4.122468483659761,6.391017553256449,10,7,False
-lead 15 min,P3: setting - base,0.75,rh_by_sea,0.0,0.0,10,0,False
-lead 15 min,P3: setting - base,0.75,rh_pre,29.5,8.644734131250075,10,0,True
-lead 15 min,P3: setting - base,0.75,ldrh_by_land,0.0,0.0,10,0,False
-lead 15 min,P3: setting - base,0.75,sea_late_n,2.2,7.523393712946306,10,4,False
-lead 15 min,P3: setting - base,0.9,dwell_mean_min,0.06596102405629853,4.845559808459537,10,5,False
-lead 15 min,P3: setting - base,0.9,qc_stop_min,-4.901671142045783,82.16504978853769,10,4,False
-lead 15 min,P3: setting - base,0.9,ldrh_stop_min,0.012904228743848556,14.359574137513475,10,5,False
-lead 15 min,P3: setting - base,0.9,rh_by_sea,0.0,0.0,10,0,False
-lead 15 min,P3: setting - base,0.9,rh_pre,26.3,9.60898972629277,10,0,True
-lead 15 min,P3: setting - base,0.9,ldrh_by_land,0.0,0.0,10,0,False
-lead 15 min,P3: setting - base,0.9,sea_late_n,-1.1,9.389949224569856,10,5,False
-lead 15 min,P3: setting - base,1.0,dwell_mean_min,-2.3054310128886932,5.23638365328604,10,7,False
-lead 15 min,P3: setting - base,1.0,qc_stop_min,-15.025738413327508,32.2918580093553,10,5,False
-lead 15 min,P3: setting - base,1.0,ldrh_stop_min,-4.538432376196576,4.2719493494150145,10,6,True
-lead 15 min,P3: setting - base,1.0,rh_by_sea,0.0,0.0,10,0,False
-lead 15 min,P3: setting - base,1.0,rh_pre,20.5,10.791686735631275,10,0,True
-lead 15 min,P3: setting - base,1.0,ldrh_by_land,0.0,0.0,10,0,False
-lead 15 min,P3: setting - base,1.0,sea_late_n,-1.1,7.633295804565679,10,3,False
-lead 15 min,P4: setting - base,0.75,dwell_mean_min,-0.14780317461690143,2.485687106410026,10,4,False
-lead 15 min,P4: setting - base,0.75,qc_stop_min,-23.88904173841843,53.85404024667621,10,6,False
-lead 15 min,P4: setting - base,0.75,ldrh_stop_min,0.17585770844203008,7.3481210241756,10,4,False
-lead 15 min,P4: setting - base,0.75,rh_by_sea,5.0,7.464219182205195,10,2,False
-lead 15 min,P4: setting - base,0.75,rh_pre,30.5,6.192447351411233,10,0,True
-lead 15 min,P4: setting - base,0.75,ldrh_by_land,-0.4,1.5525810252608396,10,5,False
-lead 15 min,P4: setting - base,0.75,sea_late_n,-2.5,7.594468263150488,10,5,False
-lead 15 min,P4: setting - base,0.9,dwell_mean_min,0.2951086325926024,1.6283753317951652,10,5,False
-lead 15 min,P4: setting - base,0.9,qc_stop_min,12.024766985300406,55.45665138370576,10,5,False
-lead 15 min,P4: setting - base,0.9,ldrh_stop_min,1.570705119670623,3.852510735909758,10,4,False
-lead 15 min,P4: setting - base,0.9,rh_by_sea,8.7,5.479354885385687,10,1,True
-lead 15 min,P4: setting - base,0.9,rh_pre,26.9,5.616667414045449,10,0,True
-lead 15 min,P4: setting - base,0.9,ldrh_by_land,-1.0,2.3117202252867886,10,5,False
-lead 15 min,P4: setting - base,0.9,sea_late_n,2.0,6.869266918674802,10,3,False
-lead 15 min,P4: setting - base,1.0,dwell_mean_min,-0.8310570295569877,1.4683207926105897,10,6,False
-lead 15 min,P4: setting - base,1.0,qc_stop_min,-8.671048136384371,74.70869109238568,10,3,False
-lead 15 min,P4: setting - base,1.0,ldrh_stop_min,1.328796959741458,6.126169332119631,10,5,False
-lead 15 min,P4: setting - base,1.0,rh_by_sea,5.6,5.397291898721061,10,2,True
-lead 15 min,P4: setting - base,1.0,rh_pre,27.1,6.083149384981434,10,0,True
-lead 15 min,P4: setting - base,1.0,ldrh_by_land,-0.8,1.6450337868870657,10,6,False
-lead 15 min,P4: setting - base,1.0,sea_late_n,2.7,10.261327806867879,10,3,False
-lead 30 min,P3: setting - base,0.75,dwell_mean_min,-0.43359412565156175,3.3597759925512602,10,6,False
-lead 30 min,P3: setting - base,0.75,qc_stop_min,-17.030169064025916,67.23438270948647,10,5,False
-lead 30 min,P3: setting - base,0.75,ldrh_stop_min,-1.9720902878848992,3.515246331551742,10,6,False
-lead 30 min,P3: setting - base,0.75,rh_by_sea,0.0,0.0,10,0,False
-lead 30 min,P3: setting - base,0.75,rh_pre,56.8,10.935859626019345,10,0,True
-lead 30 min,P3: setting - base,0.75,ldrh_by_land,0.0,0.0,10,0,False
-lead 30 min,P3: setting - base,0.75,sea_late_n,0.2,6.6915110520718715,10,5,False
-lead 30 min,P3: setting - base,0.9,dwell_mean_min,2.169317422875985,11.293700337848,10,8,False
-lead 30 min,P3: setting - base,0.9,qc_stop_min,4.618014686217824,57.35509565128229,10,6,False
-lead 30 min,P3: setting - base,0.9,ldrh_stop_min,-1.1034067909515908,11.820916431165395,10,6,False
-lead 30 min,P3: setting - base,0.9,rh_by_sea,0.0,0.0,10,0,False
-lead 30 min,P3: setting - base,0.9,rh_pre,45.2,11.349140274047192,10,0,True
-lead 30 min,P3: setting - base,0.9,ldrh_by_land,0.0,0.0,10,0,False
-lead 30 min,P3: setting - base,0.9,sea_late_n,0.2,9.494413987182147,10,4,False
-lead 30 min,P3: setting - base,1.0,dwell_mean_min,2.7602295956252334,5.310149064805076,10,4,False
-lead 30 min,P3: setting - base,1.0,qc_stop_min,0.46744201549934983,55.94970387747016,10,4,False
-lead 30 min,P3: setting - base,1.0,ldrh_stop_min,-5.160855150302842,9.536507205129597,10,6,False
-lead 30 min,P3: setting - base,1.0,rh_by_sea,0.0,0.0,10,0,False
-lead 30 min,P3: setting - base,1.0,rh_pre,32.0,14.017101326593881,10,0,True
-lead 30 min,P3: setting - base,1.0,ldrh_by_land,0.0,0.0,10,0,False
-lead 30 min,P3: setting - base,1.0,sea_late_n,0.0,10.036983371511582,10,4,False
-lead 30 min,P4: setting - base,0.75,dwell_mean_min,0.68326986989806,1.398768583372177,10,3,False
-lead 30 min,P4: setting - base,0.75,qc_stop_min,-9.438644873387933,84.05292078640454,10,5,False
-lead 30 min,P4: setting - base,0.75,ldrh_stop_min,-0.015252686203721666,6.385489345992874,10,3,False
-lead 30 min,P4: setting - base,0.75,rh_by_sea,7.6,7.793603110243682,10,3,False
-lead 30 min,P4: setting - base,0.75,rh_pre,49.5,3.4920865109558776,10,0,True
-lead 30 min,P4: setting - base,0.75,ldrh_by_land,-2.6,2.9241204899935296,10,7,False
-lead 30 min,P4: setting - base,0.75,sea_late_n,-2.5,8.178380487602665,10,5,False
-lead 30 min,P4: setting - base,0.9,dwell_mean_min,0.9101911689981451,3.3113836512860084,10,4,False
-lead 30 min,P4: setting - base,0.9,qc_stop_min,11.062377741090675,42.73059521411913,10,5,False
-lead 30 min,P4: setting - base,0.9,ldrh_stop_min,-2.8257524152478175,6.73500793870967,10,3,False
-lead 30 min,P4: setting - base,0.9,rh_by_sea,13.2,8.320006499997461,10,1,True
-lead 30 min,P4: setting - base,0.9,rh_pre,51.8,7.175291559232975,10,0,True
-lead 30 min,P4: setting - base,0.9,ldrh_by_land,-4.5,2.030207132289708,10,9,True
-lead 30 min,P4: setting - base,0.9,sea_late_n,0.0,5.662534980024406,10,3,False
-lead 30 min,P4: setting - base,1.0,dwell_mean_min,0.8329745344882143,4.635580601502257,10,3,False
-lead 30 min,P4: setting - base,1.0,qc_stop_min,-6.758040671409009,80.29864317703263,10,6,False
-lead 30 min,P4: setting - base,1.0,ldrh_stop_min,0.9402480136460472,10.591025249451056,10,5,False
-lead 30 min,P4: setting - base,1.0,rh_by_sea,15.5,6.79646415424962,10,0,True
-lead 30 min,P4: setting - base,1.0,rh_pre,48.2,10.075426390977208,10,0,True
-lead 30 min,P4: setting - base,1.0,ldrh_by_land,-4.1,2.117921443302371,10,9,True
-lead 30 min,P4: setting - base,1.0,sea_late_n,3.5,11.774235711926273,10,6,False
+"lead 15 min, err 0",P4: setting - base,0.75,dwell_mean_min,-1.4023030583448894,2.0535589613148324,10,8,False
+"lead 15 min, err 0",P4: setting - base,0.75,qc_stop_min,-21.215377539979222,45.81629943312596,10,4,False
+"lead 15 min, err 0",P4: setting - base,0.75,ldrh_stop_min,-1.5070783443892197,6.822839528195309,10,4,False
+"lead 15 min, err 0",P4: setting - base,0.75,rh_by_sea,0.1,7.0283963490969965,10,5,False
+"lead 15 min, err 0",P4: setting - base,0.75,rh_pre,28.7,5.364009205808655,10,0,True
+"lead 15 min, err 0",P4: setting - base,0.75,ldrh_by_land,-0.3,2.1866,10,5,False
+"lead 15 min, err 0",P4: setting - base,0.75,sea_late_n,-3.8,6.884148005381638,10,6,False
+"lead 15 min, err 0",P4: setting - base,0.9,dwell_mean_min,-1.4154126481342286,3.754228989138986,10,7,False
+"lead 15 min, err 0",P4: setting - base,0.9,qc_stop_min,-21.07603559476704,46.91732112418611,10,6,False
+"lead 15 min, err 0",P4: setting - base,0.9,ldrh_stop_min,3.556397150254546,5.089355138835712,10,2,False
+"lead 15 min, err 0",P4: setting - base,0.9,rh_by_sea,0.9,8.074843654213995,10,6,False
+"lead 15 min, err 0",P4: setting - base,0.9,rh_pre,27.9,5.282844919169972,10,0,True
+"lead 15 min, err 0",P4: setting - base,0.9,ldrh_by_land,-0.3,2.3129495368468374,10,5,False
+"lead 15 min, err 0",P4: setting - base,0.9,sea_late_n,-3.4,3.0008821103135648,10,8,True
+"lead 15 min, err 0",P4: setting - base,1.0,dwell_mean_min,0.8749907665524622,3.5133053302437163,10,4,False
+"lead 15 min, err 0",P4: setting - base,1.0,qc_stop_min,-16.947434832727303,53.30944896823735,10,6,False
+"lead 15 min, err 0",P4: setting - base,1.0,ldrh_stop_min,2.099934525394271,12.39286653579568,10,6,False
+"lead 15 min, err 0",P4: setting - base,1.0,rh_by_sea,8.5,6.319671589568558,10,1,True
+"lead 15 min, err 0",P4: setting - base,1.0,rh_pre,24.8,6.001764220627132,10,0,True
+"lead 15 min, err 0",P4: setting - base,1.0,ldrh_by_land,0.5,2.0020084415406445,10,2,False
+"lead 15 min, err 0",P4: setting - base,1.0,sea_late_n,-1.7,6.7275224830542175,10,5,False
+"lead 15 min, err 0.2",P3: setting - base,0.75,dwell_mean_min,-0.5658646383280598,1.3789639512607343,10,7,False
+"lead 15 min, err 0.2",P3: setting - base,0.75,qc_stop_min,-3.3762454084154228,54.56728958395544,10,5,False
+"lead 15 min, err 0.2",P3: setting - base,0.75,ldrh_stop_min,-4.122468483659761,6.391017553256449,10,7,False
+"lead 15 min, err 0.2",P3: setting - base,0.75,rh_by_sea,0.0,0.0,10,0,False
+"lead 15 min, err 0.2",P3: setting - base,0.75,rh_pre,29.5,8.644734131250075,10,0,True
+"lead 15 min, err 0.2",P3: setting - base,0.75,ldrh_by_land,0.0,0.0,10,0,False
+"lead 15 min, err 0.2",P3: setting - base,0.75,sea_late_n,2.2,7.523393712946306,10,4,False
+"lead 15 min, err 0.2",P3: setting - base,0.9,dwell_mean_min,0.06596102405629853,4.845559808459537,10,5,False
+"lead 15 min, err 0.2",P3: setting - base,0.9,qc_stop_min,-4.901671142045783,82.16504978853769,10,4,False
+"lead 15 min, err 0.2",P3: setting - base,0.9,ldrh_stop_min,0.012904228743848556,14.359574137513475,10,5,False
+"lead 15 min, err 0.2",P3: setting - base,0.9,rh_by_sea,0.0,0.0,10,0,False
+"lead 15 min, err 0.2",P3: setting - base,0.9,rh_pre,26.3,9.60898972629277,10,0,True
+"lead 15 min, err 0.2",P3: setting - base,0.9,ldrh_by_land,0.0,0.0,10,0,False
+"lead 15 min, err 0.2",P3: setting - base,0.9,sea_late_n,-1.1,9.389949224569856,10,5,False
+"lead 15 min, err 0.2",P3: setting - base,1.0,dwell_mean_min,-2.3054310128886932,5.23638365328604,10,7,False
+"lead 15 min, err 0.2",P3: setting - base,1.0,qc_stop_min,-15.025738413327508,32.2918580093553,10,5,False
+"lead 15 min, err 0.2",P3: setting - base,1.0,ldrh_stop_min,-4.538432376196576,4.2719493494150145,10,6,True
+"lead 15 min, err 0.2",P3: setting - base,1.0,rh_by_sea,0.0,0.0,10,0,False
+"lead 15 min, err 0.2",P3: setting - base,1.0,rh_pre,20.5,10.791686735631275,10,0,True
+"lead 15 min, err 0.2",P3: setting - base,1.0,ldrh_by_land,0.0,0.0,10,0,False
+"lead 15 min, err 0.2",P3: setting - base,1.0,sea_late_n,-1.1,7.633295804565679,10,3,False
+"lead 15 min, err 0.2",P4: setting - base,0.75,dwell_mean_min,-0.14780317461690143,2.485687106410026,10,4,False
+"lead 15 min, err 0.2",P4: setting - base,0.75,qc_stop_min,-23.88904173841843,53.85404024667621,10,6,False
+"lead 15 min, err 0.2",P4: setting - base,0.75,ldrh_stop_min,0.17585770844203008,7.3481210241756,10,4,False
+"lead 15 min, err 0.2",P4: setting - base,0.75,rh_by_sea,5.0,7.464219182205195,10,2,False
+"lead 15 min, err 0.2",P4: setting - base,0.75,rh_pre,30.5,6.192447351411233,10,0,True
+"lead 15 min, err 0.2",P4: setting - base,0.75,ldrh_by_land,-0.4,1.5525810252608396,10,5,False
+"lead 15 min, err 0.2",P4: setting - base,0.75,sea_late_n,-2.5,7.594468263150488,10,5,False
+"lead 15 min, err 0.2",P4: setting - base,0.9,dwell_mean_min,0.2951086325926024,1.6283753317951652,10,5,False
+"lead 15 min, err 0.2",P4: setting - base,0.9,qc_stop_min,12.024766985300406,55.45665138370576,10,5,False
+"lead 15 min, err 0.2",P4: setting - base,0.9,ldrh_stop_min,1.570705119670623,3.852510735909758,10,4,False
+"lead 15 min, err 0.2",P4: setting - base,0.9,rh_by_sea,8.7,5.479354885385687,10,1,True
+"lead 15 min, err 0.2",P4: setting - base,0.9,rh_pre,26.9,5.616667414045449,10,0,True
+"lead 15 min, err 0.2",P4: setting - base,0.9,ldrh_by_land,-1.0,2.3117202252867886,10,5,False
+"lead 15 min, err 0.2",P4: setting - base,0.9,sea_late_n,2.0,6.869266918674802,10,3,False
+"lead 15 min, err 0.2",P4: setting - base,1.0,dwell_mean_min,-0.8310570295569877,1.4683207926105897,10,6,False
+"lead 15 min, err 0.2",P4: setting - base,1.0,qc_stop_min,-8.671048136384371,74.70869109238568,10,3,False
+"lead 15 min, err 0.2",P4: setting - base,1.0,ldrh_stop_min,1.328796959741458,6.126169332119631,10,5,False
+"lead 15 min, err 0.2",P4: setting - base,1.0,rh_by_sea,5.6,5.397291898721061,10,2,True
+"lead 15 min, err 0.2",P4: setting - base,1.0,rh_pre,27.1,6.083149384981434,10,0,True
+"lead 15 min, err 0.2",P4: setting - base,1.0,ldrh_by_land,-0.8,1.6450337868870657,10,6,False
+"lead 15 min, err 0.2",P4: setting - base,1.0,sea_late_n,2.7,10.261327806867879,10,3,False
+"lead 30 min, err 0",P4: setting - base,0.75,dwell_mean_min,-2.655803999329562,1.4140160810890885,10,10,True
+"lead 30 min, err 0",P4: setting - base,0.75,qc_stop_min,13.402042485531245,60.60606543489043,10,4,False
+"lead 30 min, err 0",P4: setting - base,0.75,ldrh_stop_min,-0.5176058707989071,6.162338193762342,10,4,False
+"lead 30 min, err 0",P4: setting - base,0.75,rh_by_sea,7.3,4.769310763621929,10,1,True
+"lead 30 min, err 0",P4: setting - base,0.75,rh_pre,53.1,7.06067759071323,10,0,True
+"lead 30 min, err 0",P4: setting - base,0.75,ldrh_by_land,-2.3,1.5834,10,7,True
+"lead 30 min, err 0",P4: setting - base,0.75,sea_late_n,1.2,7.254091325589994,10,3,False
+"lead 30 min, err 0",P4: setting - base,0.9,dwell_mean_min,-2.0960807398539867,3.1505286428926156,10,8,False
+"lead 30 min, err 0",P4: setting - base,0.9,qc_stop_min,-0.18510739595475273,49.12469079758069,10,5,False
+"lead 30 min, err 0",P4: setting - base,0.9,ldrh_stop_min,-0.48777166855077725,9.436334047894256,10,3,False
+"lead 30 min, err 0",P4: setting - base,0.9,rh_by_sea,10.1,4.7501999999999995,10,0,True
+"lead 30 min, err 0",P4: setting - base,0.9,rh_pre,56.1,7.8245439509277475,10,0,True
+"lead 30 min, err 0",P4: setting - base,0.9,ldrh_by_land,-1.2,1.6450337868870653,10,7,False
+"lead 30 min, err 0",P4: setting - base,0.9,sea_late_n,-0.5,6.453200523771131,10,4,False
+"lead 30 min, err 0",P4: setting - base,1.0,dwell_mean_min,-0.7680935072441988,3.4683255963370994,10,5,False
+"lead 30 min, err 0",P4: setting - base,1.0,qc_stop_min,-41.03022033604657,67.13958159840062,10,5,False
+"lead 30 min, err 0",P4: setting - base,1.0,ldrh_stop_min,-0.40864860163012046,8.684285266943872,10,6,False
+"lead 30 min, err 0",P4: setting - base,1.0,rh_by_sea,13.2,5.760086263242939,10,1,True
+"lead 30 min, err 0",P4: setting - base,1.0,rh_pre,55.5,12.390631372129507,10,0,True
+"lead 30 min, err 0",P4: setting - base,1.0,ldrh_by_land,-3.0,1.5452401755067076,10,8,True
+"lead 30 min, err 0",P4: setting - base,1.0,sea_late_n,-3.6,9.768302075591233,10,5,False
+"lead 30 min, err 0.2",P3: setting - base,0.75,dwell_mean_min,-0.43359412565156175,3.3597759925512602,10,6,False
+"lead 30 min, err 0.2",P3: setting - base,0.75,qc_stop_min,-17.030169064025916,67.23438270948647,10,5,False
+"lead 30 min, err 0.2",P3: setting - base,0.75,ldrh_stop_min,-1.9720902878848992,3.515246331551742,10,6,False
+"lead 30 min, err 0.2",P3: setting - base,0.75,rh_by_sea,0.0,0.0,10,0,False
+"lead 30 min, err 0.2",P3: setting - base,0.75,rh_pre,56.8,10.935859626019345,10,0,True
+"lead 30 min, err 0.2",P3: setting - base,0.75,ldrh_by_land,0.0,0.0,10,0,False
+"lead 30 min, err 0.2",P3: setting - base,0.75,sea_late_n,0.2,6.6915110520718715,10,5,False
+"lead 30 min, err 0.2",P3: setting - base,0.9,dwell_mean_min,2.169317422875985,11.293700337848,10,8,False
+"lead 30 min, err 0.2",P3: setting - base,0.9,qc_stop_min,4.618014686217824,57.35509565128229,10,6,False
+"lead 30 min, err 0.2",P3: setting - base,0.9,ldrh_stop_min,-1.1034067909515908,11.820916431165395,10,6,False
+"lead 30 min, err 0.2",P3: setting - base,0.9,rh_by_sea,0.0,0.0,10,0,False
+"lead 30 min, err 0.2",P3: setting - base,0.9,rh_pre,45.2,11.349140274047192,10,0,True
+"lead 30 min, err 0.2",P3: setting - base,0.9,ldrh_by_land,0.0,0.0,10,0,False
+"lead 30 min, err 0.2",P3: setting - base,0.9,sea_late_n,0.2,9.494413987182147,10,4,False
+"lead 30 min, err 0.2",P3: setting - base,1.0,dwell_mean_min,2.7602295956252334,5.310149064805076,10,4,False
+"lead 30 min, err 0.2",P3: setting - base,1.0,qc_stop_min,0.46744201549934983,55.94970387747016,10,4,False
+"lead 30 min, err 0.2",P3: setting - base,1.0,ldrh_stop_min,-5.160855150302842,9.536507205129597,10,6,False
+"lead 30 min, err 0.2",P3: setting - base,1.0,rh_by_sea,0.0,0.0,10,0,False
+"lead 30 min, err 0.2",P3: setting - base,1.0,rh_pre,32.0,14.017101326593881,10,0,True
+"lead 30 min, err 0.2",P3: setting - base,1.0,ldrh_by_land,0.0,0.0,10,0,False
+"lead 30 min, err 0.2",P3: setting - base,1.0,sea_late_n,0.0,10.036983371511582,10,4,False
+"lead 30 min, err 0.2",P4: setting - base,0.75,dwell_mean_min,0.68326986989806,1.398768583372177,10,3,False
+"lead 30 min, err 0.2",P4: setting - base,0.75,qc_stop_min,-9.438644873387933,84.05292078640454,10,5,False
+"lead 30 min, err 0.2",P4: setting - base,0.75,ldrh_stop_min,-0.015252686203721666,6.385489345992874,10,3,False
+"lead 30 min, err 0.2",P4: setting - base,0.75,rh_by_sea,7.6,7.793603110243682,10,3,False
+"lead 30 min, err 0.2",P4: setting - base,0.75,rh_pre,49.5,3.4920865109558776,10,0,True
+"lead 30 min, err 0.2",P4: setting - base,0.75,ldrh_by_land,-2.6,2.9241204899935296,10,7,False
+"lead 30 min, err 0.2",P4: setting - base,0.75,sea_late_n,-2.5,8.178380487602665,10,5,False
+"lead 30 min, err 0.2",P4: setting - base,0.9,dwell_mean_min,0.9101911689981451,3.3113836512860084,10,4,False
+"lead 30 min, err 0.2",P4: setting - base,0.9,qc_stop_min,11.062377741090675,42.73059521411913,10,5,False
+"lead 30 min, err 0.2",P4: setting - base,0.9,ldrh_stop_min,-2.8257524152478175,6.73500793870967,10,3,False
+"lead 30 min, err 0.2",P4: setting - base,0.9,rh_by_sea,13.2,8.320006499997461,10,1,True
+"lead 30 min, err 0.2",P4: setting - base,0.9,rh_pre,51.8,7.175291559232975,10,0,True
+"lead 30 min, err 0.2",P4: setting - base,0.9,ldrh_by_land,-4.5,2.030207132289708,10,9,True
+"lead 30 min, err 0.2",P4: setting - base,0.9,sea_late_n,0.0,5.662534980024406,10,3,False
+"lead 30 min, err 0.2",P4: setting - base,1.0,dwell_mean_min,0.8329745344882143,4.635580601502257,10,3,False
+"lead 30 min, err 0.2",P4: setting - base,1.0,qc_stop_min,-6.758040671409009,80.29864317703263,10,6,False
+"lead 30 min, err 0.2",P4: setting - base,1.0,ldrh_stop_min,0.9402480136460472,10.591025249451056,10,5,False
+"lead 30 min, err 0.2",P4: setting - base,1.0,rh_by_sea,15.5,6.79646415424962,10,0,True
+"lead 30 min, err 0.2",P4: setting - base,1.0,rh_pre,48.2,10.075426390977208,10,0,True
+"lead 30 min, err 0.2",P4: setting - base,1.0,ldrh_by_land,-4.1,2.117921443302371,10,9,True
+"lead 30 min, err 0.2",P4: setting - base,1.0,sea_late_n,3.5,11.774235711926273,10,6,False
 rho 10,P4: setting - base,0.9,dwell_mean_min,-0.44246130264686717,2.1804244314747296,10,3,False
 rho 10,P4: setting - base,0.9,qc_stop_min,28.22188227790867,21.43806135993883,10,1,True
 rho 10,P4: setting - base,0.9,ldrh_stop_min,-3.3774933434523335,7.87493565000741,10,5,False
@@ -391,45 +433,45 @@ buffer 3,P4 - P4L,1.0,rh_by_sea,66.6,12.05551451577244,10,0,True
 buffer 3,P4 - P4L,1.0,rh_pre,1.9,0.9801999999999998,10,0,True
 buffer 3,P4 - P4L,1.0,ldrh_by_land,12.3,4.305729527037201,10,0,True
 buffer 3,P4 - P4L,1.0,sea_late_n,2.6,5.4288,10,3,False
-lead 15 min,P4 - P3,0.75,dwell_mean_min,-5.4498630577221405,2.3737601480151156,10,10,True
-lead 15 min,P4 - P3,0.75,qc_stop_min,-76.32350615729631,69.39276497297001,10,9,True
-lead 15 min,P4 - P3,0.75,ldrh_stop_min,-17.669296310424244,8.769544620108507,10,10,True
-lead 15 min,P4 - P3,0.75,rh_by_sea,38.8,12.452647275178077,10,0,True
-lead 15 min,P4 - P3,0.75,rh_pre,-0.3,6.5736520412933315,10,3,False
-lead 15 min,P4 - P3,0.75,ldrh_by_land,13.5,3.8777890865801345,10,0,True
-lead 15 min,P4 - P3,0.75,sea_late_n,-12.5,9.815041324416317,10,7,True
-lead 15 min,P4 - P3,0.9,dwell_mean_min,-19.042265432561056,9.13700730039045,10,9,True
-lead 15 min,P4 - P3,0.9,qc_stop_min,-53.62031043175115,59.80069054787256,10,8,False
-lead 15 min,P4 - P3,0.9,ldrh_stop_min,-21.154109709743118,9.64074899943128,10,10,True
-lead 15 min,P4 - P3,0.9,rh_by_sea,59.5,13.280891875171637,10,0,True
-lead 15 min,P4 - P3,0.9,rh_pre,0.5,5.803841228014425,10,4,False
-lead 15 min,P4 - P3,0.9,ldrh_by_land,11.7,4.4486,10,0,True
-lead 15 min,P4 - P3,0.9,sea_late_n,-6.5,9.604255358954175,10,6,False
-lead 15 min,P4 - P3,1.0,dwell_mean_min,-42.49451437132263,14.710388537614229,10,10,True
-lead 15 min,P4 - P3,1.0,qc_stop_min,-55.48426781055345,69.30381206115268,10,7,False
-lead 15 min,P4 - P3,1.0,ldrh_stop_min,-15.066103142864545,8.731276925666766,10,10,True
-lead 15 min,P4 - P3,1.0,rh_by_sea,70.9,14.930151989849264,10,0,True
-lead 15 min,P4 - P3,1.0,rh_pre,8.9,7.321569069536939,10,2,True
-lead 15 min,P4 - P3,1.0,ldrh_by_land,10.6,4.424894466538157,10,0,True
-lead 15 min,P4 - P3,1.0,sea_late_n,-6.7,8.443790118187447,10,6,False
-lead 30 min,P4 - P3,0.75,dwell_mean_min,-4.751060525883678,4.441118576740596,10,6,True
-lead 30 min,P4 - P3,0.75,qc_stop_min,-48.21918563665532,63.56655005641812,10,9,False
-lead 30 min,P4 - P3,0.75,ldrh_stop_min,-20.010784900844858,13.556567829112062,10,10,True
-lead 30 min,P4 - P3,0.75,rh_by_sea,41.4,10.712108543139394,10,0,True
-lead 30 min,P4 - P3,0.75,rh_pre,-8.6,11.225234351228485,10,7,False
-lead 30 min,P4 - P3,0.75,ldrh_by_land,11.3,4.4229668278204395,10,0,True
-lead 30 min,P4 - P3,0.75,sea_late_n,-10.5,5.794037435156938,10,10,True
-lead 30 min,P4 - P3,0.9,dwell_mean_min,-20.530539294975195,16.820082161111443,10,8,True
-lead 30 min,P4 - P3,0.9,qc_stop_min,-64.10238550422449,87.57342059583421,10,7,False
-lead 30 min,P4 - P3,0.9,ldrh_stop_min,-24.43425622496612,13.967997397818147,10,9,True
-lead 30 min,P4 - P3,0.9,rh_by_sea,64.0,11.340119893546099,10,0,True
-lead 30 min,P4 - P3,0.9,rh_pre,6.5,10.859955994385981,10,4,False
-lead 30 min,P4 - P3,0.9,ldrh_by_land,8.2,3.7214311440627252,10,0,True
-lead 30 min,P4 - P3,0.9,sea_late_n,-9.8,10.309692107914763,10,7,False
-lead 30 min,P4 - P3,1.0,dwell_mean_min,-45.89614341579135,15.741603107334985,10,10,True
-lead 30 min,P4 - P3,1.0,qc_stop_min,-69.06444077440491,57.14659098706802,10,8,True
-lead 30 min,P4 - P3,1.0,ldrh_stop_min,-14.832229314853691,13.208712951280294,10,8,True
-lead 30 min,P4 - P3,1.0,rh_by_sea,80.8,15.022586706689362,10,0,True
-lead 30 min,P4 - P3,1.0,rh_pre,18.5,11.672397328740997,10,1,True
-lead 30 min,P4 - P3,1.0,ldrh_by_land,7.3,3.2874745869740187,10,0,True
-lead 30 min,P4 - P3,1.0,sea_late_n,-7.0,7.161015514576127,10,6,False
+"lead 15 min, err 0.2",P4 - P3,0.75,dwell_mean_min,-5.4498630577221405,2.3737601480151156,10,10,True
+"lead 15 min, err 0.2",P4 - P3,0.75,qc_stop_min,-76.32350615729631,69.39276497297001,10,9,True
+"lead 15 min, err 0.2",P4 - P3,0.75,ldrh_stop_min,-17.669296310424244,8.769544620108507,10,10,True
+"lead 15 min, err 0.2",P4 - P3,0.75,rh_by_sea,38.8,12.452647275178077,10,0,True
+"lead 15 min, err 0.2",P4 - P3,0.75,rh_pre,-0.3,6.5736520412933315,10,3,False
+"lead 15 min, err 0.2",P4 - P3,0.75,ldrh_by_land,13.5,3.8777890865801345,10,0,True
+"lead 15 min, err 0.2",P4 - P3,0.75,sea_late_n,-12.5,9.815041324416317,10,7,True
+"lead 15 min, err 0.2",P4 - P3,0.9,dwell_mean_min,-19.042265432561056,9.13700730039045,10,9,True
+"lead 15 min, err 0.2",P4 - P3,0.9,qc_stop_min,-53.62031043175115,59.80069054787256,10,8,False
+"lead 15 min, err 0.2",P4 - P3,0.9,ldrh_stop_min,-21.154109709743118,9.64074899943128,10,10,True
+"lead 15 min, err 0.2",P4 - P3,0.9,rh_by_sea,59.5,13.280891875171637,10,0,True
+"lead 15 min, err 0.2",P4 - P3,0.9,rh_pre,0.5,5.803841228014425,10,4,False
+"lead 15 min, err 0.2",P4 - P3,0.9,ldrh_by_land,11.7,4.4486,10,0,True
+"lead 15 min, err 0.2",P4 - P3,0.9,sea_late_n,-6.5,9.604255358954175,10,6,False
+"lead 15 min, err 0.2",P4 - P3,1.0,dwell_mean_min,-42.49451437132263,14.710388537614229,10,10,True
+"lead 15 min, err 0.2",P4 - P3,1.0,qc_stop_min,-55.48426781055345,69.30381206115268,10,7,False
+"lead 15 min, err 0.2",P4 - P3,1.0,ldrh_stop_min,-15.066103142864545,8.731276925666766,10,10,True
+"lead 15 min, err 0.2",P4 - P3,1.0,rh_by_sea,70.9,14.930151989849264,10,0,True
+"lead 15 min, err 0.2",P4 - P3,1.0,rh_pre,8.9,7.321569069536939,10,2,True
+"lead 15 min, err 0.2",P4 - P3,1.0,ldrh_by_land,10.6,4.424894466538157,10,0,True
+"lead 15 min, err 0.2",P4 - P3,1.0,sea_late_n,-6.7,8.443790118187447,10,6,False
+"lead 30 min, err 0.2",P4 - P3,0.75,dwell_mean_min,-4.751060525883678,4.441118576740596,10,6,True
+"lead 30 min, err 0.2",P4 - P3,0.75,qc_stop_min,-48.21918563665532,63.56655005641812,10,9,False
+"lead 30 min, err 0.2",P4 - P3,0.75,ldrh_stop_min,-20.010784900844858,13.556567829112062,10,10,True
+"lead 30 min, err 0.2",P4 - P3,0.75,rh_by_sea,41.4,10.712108543139394,10,0,True
+"lead 30 min, err 0.2",P4 - P3,0.75,rh_pre,-8.6,11.225234351228485,10,7,False
+"lead 30 min, err 0.2",P4 - P3,0.75,ldrh_by_land,11.3,4.4229668278204395,10,0,True
+"lead 30 min, err 0.2",P4 - P3,0.75,sea_late_n,-10.5,5.794037435156938,10,10,True
+"lead 30 min, err 0.2",P4 - P3,0.9,dwell_mean_min,-20.530539294975195,16.820082161111443,10,8,True
+"lead 30 min, err 0.2",P4 - P3,0.9,qc_stop_min,-64.10238550422449,87.57342059583421,10,7,False
+"lead 30 min, err 0.2",P4 - P3,0.9,ldrh_stop_min,-24.43425622496612,13.967997397818147,10,9,True
+"lead 30 min, err 0.2",P4 - P3,0.9,rh_by_sea,64.0,11.340119893546099,10,0,True
+"lead 30 min, err 0.2",P4 - P3,0.9,rh_pre,6.5,10.859955994385981,10,4,False
+"lead 30 min, err 0.2",P4 - P3,0.9,ldrh_by_land,8.2,3.7214311440627252,10,0,True
+"lead 30 min, err 0.2",P4 - P3,0.9,sea_late_n,-9.8,10.309692107914763,10,7,False
+"lead 30 min, err 0.2",P4 - P3,1.0,dwell_mean_min,-45.89614341579135,15.741603107334985,10,10,True
+"lead 30 min, err 0.2",P4 - P3,1.0,qc_stop_min,-69.06444077440491,57.14659098706802,10,8,True
+"lead 30 min, err 0.2",P4 - P3,1.0,ldrh_stop_min,-14.832229314853691,13.208712951280294,10,8,True
+"lead 30 min, err 0.2",P4 - P3,1.0,rh_by_sea,80.8,15.022586706689362,10,0,True
+"lead 30 min, err 0.2",P4 - P3,1.0,rh_pre,18.5,11.672397328740997,10,1,True
+"lead 30 min, err 0.2",P4 - P3,1.0,ldrh_by_land,7.3,3.2874745869740187,10,0,True
+"lead 30 min, err 0.2",P4 - P3,1.0,sea_late_n,-7.0,7.161015514576127,10,6,False
