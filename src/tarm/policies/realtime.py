@@ -195,7 +195,7 @@ class P3(P1):
         while self.gptr < len(lst) and lst[self.gptr].arrival <= sim.t:
             self.gptr += 1                        # arrived trucks are FIFO's business
         for tr in lst[self.gptr:]:
-            if tr.gate_in > sim.t + 1e-9:
+            if tr.known_at > sim.t + 1e-9:
                 break
             if tr.arrival <= sim.t + 1e-9:
                 continue

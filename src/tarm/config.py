@@ -16,3 +16,10 @@ WARMUP_H = 4.0                       # to be confirmed by Welch's method in the 
 MEASURE_H = 48.0
 SEA_WINDOW_S = 600                   # v1 seaside window W; since 2026-11-13 windows come from the QC tolerance (generator)
 POLICIES = ("P1", "P2", "P3", "P4")
+
+# v4 (2026-11-17): sensitivity options added on top of the v3 model; defaults reproduce v3 exactly
+MODEL_VERSION = "v4"
+DS_BUFFER_SENSITIVITY = (1, 3)          # QC platform buffer for discharge, lifts (base 2)
+RHO_SENSITIVITY = (10, 1000)            # seaside lateness penalty in the rolling plan (base 100)
+INFO_LEAD_MIN = (15, 30)                # booking lead time scenarios (base: gate-in, 4-8 min before arrival)
+INFO_ERR_FRAC = 0.2                     # sd of the booked arrival error = this x lead time (assumption)

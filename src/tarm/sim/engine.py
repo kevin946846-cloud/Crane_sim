@@ -92,7 +92,7 @@ class Simulator:
         self.n_done = 0
         self.min_gap = math.inf
         self.trucks_by_arrival = sorted(self.trucks.values(), key=lambda tr: tr.arrival)
-        self.trucks_by_gate = sorted(self.trucks.values(), key=lambda tr: tr.gate_in)
+        self.trucks_by_gate = sorted(self.trucks.values(), key=lambda tr: tr.known_at)   # gate-in or booking (v4)
         self.bg = {v: sorted((t for t in self.tasks.values() if t.kind == "BG" and t.cranes == (v,)),
                              key=lambda t: t.release) for v in (SEA, LAND)}
         ev = set()

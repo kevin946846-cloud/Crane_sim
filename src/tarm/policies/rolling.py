@@ -71,7 +71,7 @@ class Rolling(Policy):
         self.seen_arr = n
         if self.case == 2:
             g, m = sim.trucks_by_gate, self.seen_gate
-            while m < len(g) and g[m].gate_in <= t + EPS:
+            while m < len(g) and g[m].known_at <= t + EPS:
                 m += 1
             new |= m > self.seen_gate
             self.seen_gate = m

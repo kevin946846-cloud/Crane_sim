@@ -13,6 +13,8 @@ import json
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
 
+import copy
+
 import numpy as np
 
 from .sampling import draw_q, draw_copula, median_q, pick
@@ -59,6 +61,8 @@ class Truck:
     arrival: float                   # realised block arrival = gate_in + travel
     expected_arrival: float          # what a plan can know at gate-in = gate_in + mean travel
     jobs: list = field(default_factory=list)
+    info_time: float | None = None   # v4: when the terminal learns of the visit (None = gate_in; earlier with a
+                                     # booking lead time, see generate(info_lead_min=...))
 
 
 @dataclass
@@ -267,6 +271,18 @@ def _trucks(rng: np.random.Generator, P: dict, horizon: float, load: float, star
     return trucks
 
 
+def _booking_info(seed: int, trucks: list, lead_min: float, err_frac: float) -> None:
+    """v4: each truck is known lead_min before its block arrival (never later than gate-in), with an expected
+    arrival = real arrival + N(0, (err_frac * lead)^2). Draws are keyed by the truck's gate time, so a truck
+    gets the same error at every load (trucks are nested across loads)."""
+    lead = lead_min * 60.0
+    for tr in trucks:
+        r = np.random.default_rng([seed, 7, int(round(tr.gate_in * 1000))])
+        tr.info_time = min(tr.gate_in, tr.arrival - lead)
+        err = float(r.normal(0.0, err_frac * lead)) if err_frac > 0 else 0.0
+        tr.expected_arrival = max(tr.info_time, tr.arrival + err)
+
+
 # ---------------------------------------------------------------- background work --------------------------------
 def _background(rng: np.random.Generator, P: dict, horizon: float, start_hour: int,
                 due_min: float | None = None) -> list[BgTask]:
@@ -295,23 +311,37 @@ def _background(rng: np.random.Generator, P: dict, horizon: float, start_hour: i
 # ---------------------------------------------------------------- public ---------------------------------------
 def generate(seed: int, load: float = BASE_LOAD, params: dict | None = None, warmup_h: float = 4.0,
              measure_h: float = 48.0, tail_h: float = 2.0, start_dow: int = 0, start_hour: int = 0,
-             background: bool = True, bg_due_min: float | None = None, ld_rh_scale: float = 1.0) -> Scenario:
+             background: bool = True, bg_due_min: float | None = None, ld_rh_scale: float = 1.0,
+             ds_buffer_lifts: float | None = None, info_lead_min: float | None = None,
+             info_err_frac: float = 0.2) -> Scenario:
     """Draw one scenario. ``load`` scales the truck arrival rate (1.0 = parameter file level, max 1.5;
     default 0.9 = today's terminal level, see tarm.config).
     ``background``: include the other crane work (housekeeping etc.); it does not depend on ``load``.
     ``bg_due_min``: how long background work may be deferred before it goes ahead of truck work
     (default: the parameter file's value, an assumption; only the due times change, not the draws).
-    ``ld_rh_scale``: multiplies the share of loading boxes with rehandles (sensitivity; 1 = data)."""
+    ``ld_rh_scale``: multiplies the share of loading boxes with rehandles (sensitivity; 1 = data).
+    v4 options (team decisions 2026-11-17), all off by default so v3 scenarios are unchanged:
+    ``ds_buffer_lifts``: QC platform buffer for discharge in lifts (default: parameter file, 2); the loading
+      deadline is not changed.
+    ``info_lead_min``: the terminal learns of each truck this many minutes before its block arrival (a booking
+      lead time) instead of at gate-in; the arrival then known is the real one plus a normal error with standard
+      deviation ``info_err_frac`` x lead time (own random stream)."""
     if not 0 < load <= L_MAX:
         raise ValueError(f"load must be in (0, {L_MAX}]")
     P = params or load_params()
     horizon = (warmup_h + measure_h + tail_h) * 3600
     # independent streams (children of one seed sequence; adding a child leaves the others unchanged)
-    sea_rng, truck_rng, bg_rng, qc_rng, ldrh_rng = (np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(5))
+    sea_rng, truck_rng, bg_rng, qc_rng, ldrh_rng, info_rng = (np.random.default_rng(s)
+                                                              for s in np.random.SeedSequence(seed).spawn(6))
+    if ds_buffer_lifts is not None:
+        P = copy.deepcopy(P)
+        P["qc"]["ds_buffer_lifts"] = float(ds_buffer_lifts)
     sea = _sea(sea_rng, P, horizon)
     qc_link = _assign_qcs(qc_rng, P, sea)
     _ld_rehandles(ldrh_rng, P, sea, ld_rh_scale)
     trucks = _trucks(truck_rng, P, horizon, load, start_dow, start_hour)
+    if info_lead_min is not None:
+        _booking_info(seed, trucks, float(info_lead_min), float(info_err_frac))
     bg = _background(bg_rng, P, horizon, start_hour, bg_due_min) if background else []
     return Scenario(seed, load, horizon, warmup_h * 3600, start_dow, start_hour, sea, trucks,
                     crane_start={"1": 2.0, "2": 39.0}, measure_s=measure_h * 3600, bg_tasks=bg, qc_link=qc_link)

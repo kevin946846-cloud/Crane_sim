@@ -53,6 +53,11 @@ def main():
     ap.add_argument("--seeds", default=f"{config.SEEDS[0]}-{config.SEEDS[-1]}")
     ap.add_argument("--out", default="results/main")
     ap.add_argument("--ld-rh-scale", type=float, default=1.0, help="x share of loading boxes with rehandles")
+    # v4 sensitivity options (defaults = v3)
+    ap.add_argument("--ds-buffer", type=float, default=None, help="QC discharge buffer in lifts (base 2)")
+    ap.add_argument("--rho", type=float, default=None, help="seaside lateness penalty, rolling policies (base 100)")
+    ap.add_argument("--info-lead", type=float, default=None, help="booking lead time in minutes (base: gate-in)")
+    ap.add_argument("--info-err", type=float, default=config.INFO_ERR_FRAC, help="booked arrival error sd / lead")
     a = ap.parse_args()
     out = Path(a.out)
     (out / "runs").mkdir(parents=True, exist_ok=True)
@@ -62,15 +67,23 @@ def main():
             for load in a.loads:
                 sc = None
                 for name in a.policies:
-                    key = f"{name}_s{s}_L{load}_d{int(due)}" + (f"_x{a.ld_rh_scale:g}" if a.ld_rh_scale != 1 else "")
+                    key = (f"{name}_s{s}_L{load}_d{int(due)}" + (f"_x{a.ld_rh_scale:g}" if a.ld_rh_scale != 1 else "")
+                           + (f"_buf{a.ds_buffer:g}" if a.ds_buffer is not None else "")
+                           + (f"_rho{a.rho:g}" if a.rho is not None else "")
+                           + (f"_lead{a.info_lead:g}e{a.info_err:g}" if a.info_lead is not None else ""))
                     if (out / "runs" / f"{key}.json").exists():
                         continue
-                    sc = sc or generate(s, load, bg_due_min=due, ld_rh_scale=a.ld_rh_scale)
+                    sc = sc or generate(s, load, bg_due_min=due, ld_rh_scale=a.ld_rh_scale,
+                                        ds_buffer_lifts=a.ds_buffer, info_lead_min=a.info_lead,
+                                        info_err_frac=a.info_err)
                     t0 = time.time()
-                    sim = simulate(sc, POLICIES[name]())
+                    kw = {"rho": a.rho} if a.rho is not None and name in ("P2", "P4", "P2L", "P4L") else {}
+                    sim = simulate(sc, POLICIES[name](**kw))
                     m = summarize(sim)
                     f = flat(m)
-                    f.update(bg_due_min=due, ld_rh_scale=a.ld_rh_scale, run_s=round(time.time() - t0, 2))
+                    f.update(bg_due_min=due, ld_rh_scale=a.ld_rh_scale, ds_buffer=a.ds_buffer, rho=a.rho,
+                             info_lead=a.info_lead, info_err=a.info_err if a.info_lead is not None else None,
+                             model=config.MODEL_VERSION, run_s=round(time.time() - t0, 2))
                     tr = truck_rows(sim)
                     tr.insert(0, "key", key)
                     tr.to_csv(out / "trucks" / f"{key}.csv.gz", index=False)

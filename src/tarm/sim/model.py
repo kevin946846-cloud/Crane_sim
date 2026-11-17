@@ -63,6 +63,11 @@ class SimTruck:
     rehandles: list               # ids of its rehandle tasks, top first
     seq: list                     # all its task ids in the natural order: per job, rehandles then the job
     done: float | None = None
+    info_time: float | None = None   # v4: when the terminal learns of the visit (None = gate_in)
+
+    @property
+    def known_at(self) -> float:
+        return self.gate_in if self.info_time is None else self.info_time
 
 
 SIGMA = 0.45      # log-normal spread of pick/drop times; chosen so the upper tail (p90) of task times fits
@@ -118,6 +123,7 @@ def build(scenario, p: Params | None = None, sigma: float = SIGMA, sea_plan="mpe
         tasks[s.id].rehandles = [f"{s.id}-R{k + 1}" for k in range(len(getattr(s, "rehandles", []) or []))]
     for tr in scenario.trucks:
         handover, rh_ids, seq = [], [], []
+        kn = tr.gate_in if getattr(tr, "info_time", None) is None else tr.info_time   # v4 booking lead time
         for j in tr.jobs:
             preds = []
             for k, (fb, tb) in enumerate(j.rehandles):
@@ -125,7 +131,7 @@ def build(scenario, p: Params | None = None, sigma: float = SIGMA, sea_plan="mpe
                 base = make_task(rid, "R", fb, p, to_bay=tb)
                 f1, f2 = _noise(scenario.seed, rid, sigma)
                 tasks[rid] = SimTask(rid, "R", base.l1, base.l2, base.lam1 * f1, base.lam2 * f2, base.lam1, base.lam2,
-                                     release=tr.gate_in, info={"case1": tr.arrival, "case2": tr.gate_in},
+                                     release=kn, info={"case1": tr.arrival, "case2": kn},
                                      preds=list(preds), cranes=(SEA, LAND), truck_id=tr.id)
                 preds = [rid]                      # rehandles of one box in order, top first
                 rh_ids.append(rid)
@@ -133,11 +139,12 @@ def build(scenario, p: Params | None = None, sigma: float = SIGMA, sea_plan="mpe
             base = make_task(j.id, j.kind, j.bay, p)
             f1, f2 = _noise(scenario.seed, j.id, sigma)
             tasks[j.id] = SimTask(j.id, j.kind, base.l1, base.l2, base.lam1 * f1, base.lam2 * f2, base.lam1, base.lam2,
-                                  release=tr.arrival, info={"case1": tr.arrival, "case2": tr.gate_in},
+                                  release=tr.arrival, info={"case1": tr.arrival, "case2": kn},
                                   preds=list(preds), cranes=(LAND,), truck_id=tr.id)
             handover.append(j.id)
             seq.append(j.id)
-        trucks[tr.id] = SimTruck(tr.id, tr.gate_in, tr.arrival, tr.expected_arrival, handover, rh_ids, seq)
+        trucks[tr.id] = SimTruck(tr.id, tr.gate_in, tr.arrival, tr.expected_arrival, handover, rh_ids, seq,
+                                 info_time=getattr(tr, "info_time", None))
     sea_order.sort(key=lambda i: tasks[i].a)
     for g in getattr(scenario, "bg_tasks", []):
         base = make_task(g.id, "BG", g.from_bay, p, to_bay=g.to_bay)
