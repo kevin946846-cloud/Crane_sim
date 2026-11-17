@@ -23,3 +23,5 @@ DS_BUFFER_SENSITIVITY = (1, 3)          # QC platform buffer for discharge, lift
 RHO_SENSITIVITY = (10, 1000)            # seaside lateness penalty in the rolling plan (base 100)
 INFO_LEAD_MIN = (15, 30)                # booking lead time scenarios (base: gate-in, 4-8 min before arrival)
 INFO_ERR_FRAC = 0.2                     # sd of the booked arrival error = this x lead time (assumption)
+EXEC_MODES = ("sequence", "time")       # rolling execution: order only (base) / also wait for planned start
+REPLAN_SENSITIVITY = ("events only", "period 5 min only", "period 10 min only")   # base: events + 5 min

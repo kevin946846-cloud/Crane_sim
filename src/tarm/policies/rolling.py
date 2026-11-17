@@ -22,6 +22,12 @@ crane may do background work that fits. The seaside crane never lets a truck-sid
 seaside task that is due; when one is due it first does the rehandles on top of it, and it never starts a
 loading box while a rehandle above it is still unassigned. Empty queue -> the real-time rule (P2: P1, P4: P3).
 Fallback: no solution -> previous queues are kept; no previous plan -> the real-time rule.
+
+v4 options (2026-11-18, defaults = v3): ``exec_mode="time"`` also keeps a crane from leaving for a planned
+task before its planned start (start - travel); late tasks simply start when ready (right shift).
+``replan_events=False`` replans on the period only; ``period_s=math.inf`` with events on replans on events only.
+Plan stability is recorded per plan (rehandles whose crane changed, tasks whose order changed) and the planned
+start of each task in the last plan before it was dispatched (``plan_S``), for planned-vs-actual start.
 """
 from __future__ import annotations
 
@@ -40,7 +46,11 @@ class Rolling(Policy):
 
     def __init__(self, horizon_s: float = 3600.0, period_s: float = 300.0, time_limit_s: float = 10.0,
                  solver: str = "CPSAT", max_tasks: int = 40, sea_help: bool = True, rho: float = 100.0,
-                 stall_s: float | None = 1.0, empty_trip_s: float = 60.0):
+                 stall_s: float | None = 1.0, empty_trip_s: float = 60.0, exec_mode: str = "sequence",
+                 replan_events: bool = True):
+        if exec_mode not in ("sequence", "time"):
+            raise ValueError(f"exec_mode {exec_mode!r}")
+        self.exec_mode, self.replan_events = exec_mode, replan_events
         self.horizon_s, self.period_s, self.time_limit_s = horizon_s, period_s, time_limit_s
         self.solver, self.max_tasks, self.sea_help, self.rho = solver, max_tasks, sea_help, rho
         self.stall_s, self.empty_trip_s = stall_s, empty_trip_s
@@ -60,6 +70,9 @@ class Rolling(Policy):
         self.stats: list[dict] = []
         self.n_fallback = 0
         self.has_plan = False
+        self.cur_S: dict = {}          # planned start of each task in the latest plan
+        self.plan_S: dict = {}         # planned start in the last plan before the task was dispatched
+        self.prev_plan = None          # (crane of each task, order per crane) of the latest plan
 
     # ------------------------------------------------------------------ triggers
     def on_tick(self, sim):
@@ -75,7 +88,7 @@ class Rolling(Policy):
                 m += 1
             new |= m > self.seen_gate
             self.seen_gate = m
-        if new or t >= self.last_plan + self.period_s - EPS:
+        if (new and self.replan_events) or t >= self.last_plan + self.period_s - EPS:
             self.replan(sim)
 
     # ------------------------------------------------------------------ planning
@@ -194,6 +207,10 @@ class Rolling(Policy):
         rec.update(status=sol.status, solve_s=sol.solve_s, objective=sol.objective, bound=sol.bound)
         if sol.ok:
             q = {v: [i for i in sol.order.get(v, []) if T[i].dispatch is None] for v in (SEA, LAND)}
+            rec.update(self._stability(T, sol, q))
+            self.cur_S = {i: s for i, s in sol.S.items() if T[i].dispatch is None}
+            self.plan_S.update(self.cur_S)
+            self.prev_plan = ({i: sol.crane[i] for v in q for i in q[v]}, {v: list(q[v]) for v in q})
             for tr in overflow:
                 q[LAND] += sim.remaining(tr)
             self.queue = q
@@ -202,6 +219,25 @@ class Rolling(Policy):
             self.n_fallback += 1
             rec["fallback"] = "previous" if self.has_plan else "rule"
         self.stats.append(rec)
+
+    def _stability(self, T, sol, q):
+        """Change against the previous plan, over tasks in both plans and not yet dispatched."""
+        if self.prev_plan is None:
+            return {}
+        pc, po = self.prev_plan
+        now = {i: v for v in q for i in q[v]}
+        common = [i for i in now if i in pc]
+        rh = [i for i in common if T[i].kind == "R"]
+        reorder = 0
+        n_same = 0
+        for v in (SEA, LAND):
+            new_pos = {i: k for k, i in enumerate(q[v])}
+            seq = [new_pos[i] for i in po.get(v, []) if i in new_pos and T[i].dispatch is None]
+            n_same += len(seq)
+            reorder += len(seq) - lis_len(seq)
+        return {"stab_common": len(common), "stab_rh_common": len(rh),
+                "stab_rh_switch": sum(pc[i] != now[i] for i in rh),
+                "stab_same_crane": n_same, "stab_reorder": reorder}
 
     # ------------------------------------------------------------------ execution
     def _head(self, sim, v):
@@ -218,12 +254,20 @@ class Rolling(Policy):
             return math.inf
         travel = sim.travel(v, tk.l1)
         if tk.kind in ("DS", "LD"):
-            return tk.release - travel
+            return self._time_guard(tk, tk.release - travel, travel)
         if tk.kind in ("GI", "GO"):
             tr = sim.trucks[tk.truck_id]
             arr = tr.arrival if tr.arrival <= sim.t + EPS else tr.expected_arrival
-            return arr - travel
-        return sim.t
+            return self._time_guard(tk, arr - travel, travel)
+        return self._time_guard(tk, sim.t, travel)
+
+    def _time_guard(self, tk, ready, travel):
+        """exec_mode "time": do not leave before the planned start of the latest plan (start - travel)."""
+        if self.exec_mode == "time":
+            s = self.cur_S.get(tk.id)
+            if s is not None:
+                return max(ready, s - travel)
+        return ready
 
     def _open_pred(self, sim, v, tk):
         """First predecessor of tk (along its chain) that is not dispatched, known and startable by crane v."""
@@ -300,6 +344,19 @@ class Rolling(Policy):
             w.append(rw)
         w = [x for x in w if x > sim.t + EPS]
         return min(w) if w else None
+
+
+def lis_len(seq) -> int:
+    """Length of the longest increasing subsequence (distinct values)."""
+    import bisect
+    tails: list = []
+    for x in seq:
+        k = bisect.bisect_left(tails, x)
+        if k == len(tails):
+            tails.append(x)
+        else:
+            tails[k] = x
+    return len(tails)
 
 
 class P2(Rolling):

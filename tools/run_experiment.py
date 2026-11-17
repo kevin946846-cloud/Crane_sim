@@ -58,6 +58,10 @@ def main():
     ap.add_argument("--rho", type=float, default=None, help="seaside lateness penalty, rolling policies (base 100)")
     ap.add_argument("--info-lead", type=float, default=None, help="booking lead time in minutes (base: gate-in)")
     ap.add_argument("--info-err", type=float, default=config.INFO_ERR_FRAC, help="booked arrival error sd / lead")
+    ap.add_argument("--exec-mode", choices=("sequence", "time"), default=None,
+                    help="rolling execution: sequence only (base) or also wait for the planned start")
+    ap.add_argument("--period", type=float, default=None, help="max minutes between plans, rolling (base 5; inf)")
+    ap.add_argument("--no-events", action="store_true", help="rolling: replan on the period only")
     a = ap.parse_args()
     out = Path(a.out)
     (out / "runs").mkdir(parents=True, exist_ok=True)
@@ -70,18 +74,31 @@ def main():
                     key = (f"{name}_s{s}_L{load}_d{int(due)}" + (f"_x{a.ld_rh_scale:g}" if a.ld_rh_scale != 1 else "")
                            + (f"_buf{a.ds_buffer:g}" if a.ds_buffer is not None else "")
                            + (f"_rho{a.rho:g}" if a.rho is not None else "")
-                           + (f"_lead{a.info_lead:g}e{a.info_err:g}" if a.info_lead is not None else ""))
+                           + (f"_lead{a.info_lead:g}e{a.info_err:g}" if a.info_lead is not None else "")
+                           + (f"_exec{a.exec_mode}" if a.exec_mode is not None else "")
+                           + (f"_per{a.period:g}" if a.period is not None else "")
+                           + ("_ev0" if a.no_events else ""))
                     if (out / "runs" / f"{key}.json").exists():
                         continue
                     sc = sc or generate(s, load, bg_due_min=due, ld_rh_scale=a.ld_rh_scale,
                                         ds_buffer_lifts=a.ds_buffer, info_lead_min=a.info_lead,
                                         info_err_frac=a.info_err)
                     t0 = time.time()
-                    kw = {"rho": a.rho} if a.rho is not None and name in ("P2", "P4", "P2L", "P4L") else {}
+                    kw = {}
+                    if name in ("P2", "P4", "P2L", "P4L"):
+                        if a.rho is not None:
+                            kw["rho"] = a.rho
+                        if a.exec_mode is not None:
+                            kw["exec_mode"] = a.exec_mode
+                        if a.period is not None:
+                            kw["period_s"] = a.period * 60.0
+                        if a.no_events:
+                            kw["replan_events"] = False
                     sim = simulate(sc, POLICIES[name](**kw))
                     m = summarize(sim)
                     f = flat(m)
                     f.update(bg_due_min=due, ld_rh_scale=a.ld_rh_scale, ds_buffer=a.ds_buffer, rho=a.rho,
+                             exec_mode=a.exec_mode, period_min=a.period, replan_events=not a.no_events,
                              info_lead=a.info_lead, info_err=a.info_err if a.info_lead is not None else None,
                              model=config.MODEL_VERSION, run_s=round(time.time() - t0, 2))
                     tr = truck_rows(sim)
