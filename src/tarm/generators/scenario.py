@@ -40,6 +40,7 @@ class SeaTask:
                          # = QC time - AGV trip - drop); a + W when the parameter file has no QC block
     agv_arrival: float   # realised AGV arrival in the simulation
     qc: str = ""         # quay crane of this lift ("<call>-Q<k>"); its later lifts wait when this one is late
+    rehandles: list = field(default_factory=list)   # LD only: [(from_bay, to_bay), ...], top first
 
 
 @dataclass
@@ -97,6 +98,9 @@ class Scenario:
             "GI": sum(j.kind == "GI" for j in jobs), "GO": len(go),
             "rehandles": sum(len(j.rehandles) for j in go),
             "go_with_rehandle": round(np.mean([len(j.rehandles) > 0 for j in go]), 3) if go else 0.0,
+            "ld_rehandles": sum(len(t.rehandles) for t in self.sea_tasks),
+            "ld_with_rehandle": round(np.mean([len(t.rehandles) > 0 for t in self.sea_tasks if t.kind == "LD"]), 3)
+            if any(t.kind == "LD" for t in self.sea_tasks) else 0.0,
             "bg_sea": sum(b.side == "SEA" for b in self.bg_tasks),
             "bg_land": sum(b.side == "LAND" for b in self.bg_tasks),
         }
@@ -198,6 +202,26 @@ def _assign_qcs(rng: np.random.Generator, P: dict, sea: list) -> dict:
             "ds_buffer_s": float(Q["ds_buffer_lifts"] * Q["cycle_s"]["DS"])}
 
 
+def _ld_rehandles(rng: np.random.Generator, P: dict, sea: list, scale: float = 1.0) -> None:
+    """Boxes on top of each loading box (own stream): count and bay shift from the parameters.
+    ``scale`` multiplies the share of loading boxes with at least one rehandle (sensitivity runs); the
+    split among 1, 2, ... rehandles stays as in the data."""
+    R = P.get("rehandle", {})
+    cnt, shift = R.get("ld_rh_cnt_share"), R.get("ld_shift_share")
+    if not cnt or not shift:
+        return
+    cnt = {int(k): float(v) for k, v in cnt.items()}
+    pos = sum(v for k, v in cnt.items() if k > 0)
+    f = min(scale, 1.0 / pos) if pos > 0 else 0.0
+    cnt = {k: (v * f if k > 0 else 0.0) for k, v in cnt.items()}
+    cnt[0] = 1.0 - sum(cnt.values())
+    for t in sea:
+        if t.kind != "LD":
+            continue
+        n = int(pick(rng, {str(k): v for k, v in cnt.items()}))
+        t.rehandles = [(t.bay, int(np.clip(t.bay + int(pick(rng, shift)), 1, SLOTS))) for _ in range(n)]
+
+
 # ---------------------------------------------------------------- trucks --------------------------------------
 def _travel(rng, spec):
     return float(rng.triangular(spec["low"], spec["mode"], spec["high"])) * 60.0
@@ -271,20 +295,22 @@ def _background(rng: np.random.Generator, P: dict, horizon: float, start_hour: i
 # ---------------------------------------------------------------- public ---------------------------------------
 def generate(seed: int, load: float = BASE_LOAD, params: dict | None = None, warmup_h: float = 4.0,
              measure_h: float = 48.0, tail_h: float = 2.0, start_dow: int = 0, start_hour: int = 0,
-             background: bool = True, bg_due_min: float | None = None) -> Scenario:
+             background: bool = True, bg_due_min: float | None = None, ld_rh_scale: float = 1.0) -> Scenario:
     """Draw one scenario. ``load`` scales the truck arrival rate (1.0 = parameter file level, max 1.5;
     default 0.9 = today's terminal level, see tarm.config).
     ``background``: include the other crane work (housekeeping etc.); it does not depend on ``load``.
     ``bg_due_min``: how long background work may be deferred before it goes ahead of truck work
-    (default: the parameter file's value, an assumption; only the due times change, not the draws)."""
+    (default: the parameter file's value, an assumption; only the due times change, not the draws).
+    ``ld_rh_scale``: multiplies the share of loading boxes with rehandles (sensitivity; 1 = data)."""
     if not 0 < load <= L_MAX:
         raise ValueError(f"load must be in (0, {L_MAX}]")
     P = params or load_params()
     horizon = (warmup_h + measure_h + tail_h) * 3600
     # independent streams (children of one seed sequence; adding a child leaves the others unchanged)
-    sea_rng, truck_rng, bg_rng, qc_rng = (np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(4))
+    sea_rng, truck_rng, bg_rng, qc_rng, ldrh_rng = (np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(5))
     sea = _sea(sea_rng, P, horizon)
     qc_link = _assign_qcs(qc_rng, P, sea)
+    _ld_rehandles(ldrh_rng, P, sea, ld_rh_scale)
     trucks = _trucks(truck_rng, P, horizon, load, start_dow, start_hour)
     bg = _background(bg_rng, P, horizon, start_hour, bg_due_min) if background else []
     return Scenario(seed, load, horizon, warmup_h * 3600, start_dow, start_hour, sea, trucks,

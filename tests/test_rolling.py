@@ -36,7 +36,7 @@ def test_rules_hold(runs):
             assert tk.pick_start >= tk.release - EPS
             assert all(T[q].end <= tk.pick_start + EPS for q in tk.preds)
             assert tk.crane in tk.cranes
-            if tk.kind == "R":
+            if tk.kind == "R" and tk.truck_id is not None:
                 tr = sim.trucks[tk.truck_id]
                 assert tk.dispatch >= (tr.arrival if name == "P2" else tr.gate_in) - EPS
             if tk.kind in ("GI", "GO", "BG"):
@@ -59,4 +59,17 @@ def test_land_only_variants_never_use_the_seaside_crane_for_rehandles():
     for pol in (P2L, P4L):
         sim = simulate(sc, pol(time_limit_s=3.0))
         assert sim.n_done == len(sim.tasks)
-        assert all(t.crane == LAND for t in sim.tasks.values() if t.kind == "R")
+        assert all(t.crane == LAND for t in sim.tasks.values() if t.kind == "R" and t.truck_id is not None)
+        assert all(t.crane == SEA for t in sim.tasks.values() if t.kind == "R" and t.sea_id is not None)
+
+
+def test_landside_crane_helps_with_loading_rehandles():
+    """P4 may give rehandles on top of loading boxes to the landside crane; they end before the LD pick."""
+    from tarm.policies import P4
+    sc = generate(4, 0.9, warmup_h=1, measure_h=8, tail_h=0.5, ld_rh_scale=3.0)
+    sim = simulate(sc, P4(time_limit_s=3.0))
+    T = sim.tasks
+    ldrh = [t for t in T.values() if t.kind == "R" and t.sea_id is not None]
+    assert ldrh and sim.n_done == len(T)
+    assert all(t.end <= T[t.sea_id].pick_start + EPS for t in ldrh)
+    assert any(t.crane == LAND for t in ldrh)

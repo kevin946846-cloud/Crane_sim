@@ -5,9 +5,11 @@ When: P2 replans when a truck reaches the block, P4 also when one passes the gat
 State: each crane's task in progress is frozen (fixed crane, start so that it ends at the estimated end);
 the first undispatched task of each crane's previous queue is pinned as that crane's next task.
 Tasks: seaside tasks not started whose window opens within ``horizon_s`` (layer-1 order as precedences,
-window end soft with penalty rho); the waiting trucks' GI/GO tasks and their remaining rehandles as separate
+window end soft with penalty rho) and the rehandles on top of those loading boxes (before the LD; since
+2026-11-17); the waiting trucks' GI/GO tasks and their remaining rehandles as separate
 tasks; P4 also the trucks on their way (GI/GO from the expected arrival, rehandles from now). Rehandles may
-be done by either crane (``sea_help``). Background work stays outside the plan (same rule in every policy).
+be done by either crane (``sea_help``: mutual help; without it truck rehandles stay with the landside and
+loading rehandles with the seaside crane). Background work stays outside the plan (same rule in every policy).
 Objective: sum of truck task flow times (S + h - arrival) + rho * seaside lateness.
 Scope: trucks are taken first come first served while their landside work (planned handling + an empty trip
 each) fits in the horizon, at most ``max_tasks`` tasks; later trucks are appended to the landside queue in
@@ -16,8 +18,9 @@ Solve: MP-ETD+ (native CP-SAT form) with a time limit, stopped early after ``sta
 Execution: each crane follows its queue in order; a task is started when it is ready (truck there or due
 just in time, predecessors done); times in the plan are not enforced. If the head waits for a rehandle that
 the plan gave to the other crane and nobody has started, the waiting crane does it itself. Before a task that is not ready the
-crane may do background work that fits. The seaside crane never lets a non-seaside task push back a
-seaside task that is due. Empty queue -> the real-time rule (P2: P1, P4: P3).
+crane may do background work that fits. The seaside crane never lets a truck-side task push back a
+seaside task that is due; when one is due it first does the rehandles on top of it, and it never starts a
+loading box while a rehandle above it is still unassigned. Empty queue -> the real-time rule (P2: P1, P4: P3).
 Fallback: no solution -> previous queues are kept; no previous plan -> the real-time rule.
 """
 from __future__ import annotations
@@ -126,8 +129,24 @@ class Rolling(Policy):
         # seaside tasks in the horizon, in layer-1 order
         sea = [i for i in sim.sea_order if T[i].dispatch is None and T[i].a <= t0 + self.horizon_s]
         prev = None
+        n_ldrh = 0
         for i in sea:
             tk = T[i]
+            # rehandles on top of a loading box: either crane (sea_help) or the seaside crane alone, before the LD
+            for r in tk.rehandles:
+                rt = T[r]
+                if rt.dispatch is not None:
+                    continue
+                cr = (SEA, LAND) if self.sea_help else (SEA,)
+                pv = pinned.get(r)
+                mt.append(MTask(r, rt.l1, rt.l2, rt.lam1_plan, rt.lam2_plan, cr, a=t0,
+                                fixed_crane=pv if pv in cr else None, pinned=pv in cr if pv else False))
+                ids.add(r)
+                n_ldrh += 1
+            for r in tk.rehandles + [i]:
+                for q in T[r].preds:
+                    if q in ids and T[q].end is None:
+                        prec.append((q, r, T[q].h_plan(p)))
             mt.append(MTask(i, tk.l1, tk.l2, tk.lam1_plan, tk.lam2_plan, (SEA,), a=max(t0, tk.a), b=tk.b,
                             fixed_crane=SEA if pinned.get(i) == SEA else None, pinned=pinned.get(i) == SEA))
             ids.add(i)
@@ -161,8 +180,9 @@ class Rolling(Policy):
                 for q in T[i].preds:
                     if T[q].end is None and q in ids:
                         prec.append((q, i, T[q].h_plan(p)))
-        n_truck = sum(1 for m in mt if m.fixed_start is None and m.id not in sea)
-        rec = {"t": t0, "n": len(mt), "n_truck_tasks": n_truck, "n_sea": len(sea), "overflow_trucks": len(overflow)}
+        n_truck = sum(1 for m in mt if m.fixed_start is None and m.id not in sea)    # truck tasks + LD rehandles
+        rec = {"t": t0, "n": len(mt), "n_truck_tasks": n_truck - n_ldrh, "n_ld_rh": n_ldrh, "n_sea": len(sea),
+               "overflow_trucks": len(overflow)}
         if n_truck == 0:                       # nothing to decide: the seaside crane follows the seaside order
             self.queue = {SEA: [], LAND: []}
             self.has_plan = True
@@ -216,7 +236,7 @@ class Rolling(Policy):
             if deeper is not None:
                 return deeper
             if v in qt.cranes and sim.known(qt) and sim.preds_done(qt):
-                if v == SEA:                  # the seaside crane only takes it if seaside work is not delayed
+                if v == SEA and qt.sea_id is None:   # helping with truck work only if seaside work is not delayed
                     nxt, due = self._sea_due(sim)
                     p = sim.p
                     if nxt is not None and sim.t + sim.travel(SEA, qt.l1) + qt.h_plan(p) + \
@@ -245,7 +265,7 @@ class Rolling(Policy):
             nxt, due = self._sea_due(sim)
             if head.kind not in ("DS", "LD") and nxt is not None:
                 if t + EPS >= due:                                         # seaside work first
-                    return nxt.id
+                    return self.sea_rule.job(sim, nxt)
                 if t + sim.travel(SEA, head.l1) + head.h_plan(p) + abs(head.l2 - nxt.l1) * p.t_hat > due + EPS:
                     head = nxt                                             # the helping move would not fit
         ready = self._ready_at(sim, v, head)

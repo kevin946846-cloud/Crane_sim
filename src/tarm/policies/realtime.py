@@ -1,7 +1,9 @@
 """Real-time dispatching rules (no optimisation): P1 (case 1) and P3 (case 2).
 
 Seaside crane (both rules): seaside tasks in the fixed seaside order, dispatched just in time, i.e. when
-the crane would reach the pick position by the task's release. In between it does its own background
+the crane would reach the pick position by the task's release. A loading box with boxes on top: the crane
+starts its rehandles so early that the box itself can be picked at the release (rehandle time worked
+back from the window; team decision 2026-11-17); the landside crane never does them. In between it does its own background
 work (oldest first) if the move fits before the next seaside task must start. While waiting it moves
 towards the next task's pick position at idle priority (it can be pushed). It never helps with truck work.
 
@@ -71,21 +73,39 @@ class SeaFixedOrder:
             self.ptr += 1
         return sim.tasks[order[self.ptr]] if self.ptr < len(order) else None
 
+    @staticmethod
+    def rh_need(sim, tk):
+        """Planned seconds for the loading box's rehandles not yet dispatched (each: move, then back)."""
+        p = sim.p
+        return sum(sim.tasks[r].h_plan(p) + abs(sim.tasks[r].l2 - tk.l1) * p.t_hat
+                   for r in tk.rehandles if sim.tasks[r].dispatch is None)
+
     def due(self, sim, tk):
-        """Time at which the crane must leave to reach the pick position by the release."""
-        return tk.release - sim.travel(SEA, tk.l1)
+        """Time at which the crane must leave to have the box free and reach it by the release."""
+        return tk.release - sim.travel(SEA, tk.l1) - self.rh_need(sim, tk)
+
+    @staticmethod
+    def job(sim, tk):
+        """The seaside task itself once every rehandle on top of it is dispatched; before that its next
+        rehandle if the seaside crane may start it now, else None (the other crane is still moving the box
+        above: wait instead of standing at the LD, which nobody could then free)."""
+        for r in tk.rehandles:
+            rt = sim.tasks[r]
+            if rt.dispatch is None:
+                return r if SEA in rt.cranes and sim.preds_done(rt) else None
+        return tk.id
 
     def select(self, sim):
         tk = self.next(sim)
         if tk is not None and sim.t + 1e-9 >= self.due(sim, tk):
-            return tk.id
+            return self.job(sim, tk)
         p = sim.p
 
         def fits(g):
             if tk is None:
                 return True
             done = sim.t + sim.travel(SEA, g.l1) + g.h_plan(p) + abs(g.l2 - tk.l1) * p.t_hat
-            return done <= tk.release
+            return done + self.rh_need(sim, tk) <= tk.release
         return self.bg.oldest(sim, fits)
 
     def park(self, sim):

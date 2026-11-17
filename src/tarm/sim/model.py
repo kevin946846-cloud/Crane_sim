@@ -31,6 +31,8 @@ class SimTask:
     b: float | None = None                     # sea tasks: planned latest start; BG: due
     qc: str | None = None                      # sea tasks: quay crane of the lift
     qc_time: float | None = None               # sea tasks: when the QC handles the box (DS done / LD needed)
+    sea_id: str | None = None                  # rehandles on top of a loading box: that LD task
+    rehandles: list = field(default_factory=list)   # LD: its rehandle ids, top first
     # filled by the simulator
     dispatch: float | None = None
     pick_start: float | None = None
@@ -43,6 +45,8 @@ class SimTask:
 
     @property
     def priority(self) -> int:
+        if self.sea_id is not None:            # LD rehandles move with seaside priority (team decision 2026-11-17)
+            return PRIORITY["LD"]
         return PRIORITY[self.kind]
 
     def h_plan(self, p: Params) -> float:
@@ -100,6 +104,18 @@ def build(scenario, p: Params | None = None, sigma: float = SIGMA, sea_plan="mpe
                               agv_arrival=agv, a=a_agv - lead, b=b_agv - lead,
                               qc=getattr(s, "qc", "") or None, qc_time=s.qc_time)
         sea_order.append(s.id)
+        preds = []
+        for k, (fb, tb) in enumerate(getattr(s, "rehandles", []) or []):
+            rid = f"{s.id}-R{k + 1}"
+            rb = make_task(rid, "R", fb, p, to_bay=tb)
+            g1, g2 = _noise(scenario.seed, rid, sigma)
+            # known with the QC plan (both cases); either crane may do it (policies may narrow)
+            tasks[rid] = SimTask(rid, "R", rb.l1, rb.l2, rb.lam1 * g1, rb.lam2 * g2, rb.lam1, rb.lam2,
+                                 release=0.0, info={"case1": 0.0, "case2": 0.0}, preds=list(preds),
+                                 cranes=(SEA, LAND), sea_id=s.id)
+            preds = [rid]
+        tasks[s.id].preds = list(preds)
+        tasks[s.id].rehandles = [f"{s.id}-R{k + 1}" for k in range(len(getattr(s, "rehandles", []) or []))]
     for tr in scenario.trucks:
         handover, rh_ids, seq = [], [], []
         for j in tr.jobs:

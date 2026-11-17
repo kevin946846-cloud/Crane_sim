@@ -4,6 +4,7 @@ written as soon as the run ends, so an interrupted batch resumes where it stoppe
 
 usage: python tools/run_experiment.py --policies P1 P2 P3 P4 --loads 0.75 0.9 1.0 --seeds 1-10 --out results/main
        add --bg-due 30 120 for the sensitivity runs over the background-work due time (minutes)
+       add --ld-rh-scale 3 for the sensitivity run with more rehandles on loading boxes
        python tools/analyze.py results/main   -> tables with paired differences
 """
 import argparse
@@ -51,6 +52,7 @@ def main():
     ap.add_argument("--bg-due", nargs="+", type=float, default=[config.BG_DUE_MIN], help="background due time(s), min")
     ap.add_argument("--seeds", default=f"{config.SEEDS[0]}-{config.SEEDS[-1]}")
     ap.add_argument("--out", default="results/main")
+    ap.add_argument("--ld-rh-scale", type=float, default=1.0, help="x share of loading boxes with rehandles")
     a = ap.parse_args()
     out = Path(a.out)
     (out / "runs").mkdir(parents=True, exist_ok=True)
@@ -60,15 +62,15 @@ def main():
             for load in a.loads:
                 sc = None
                 for name in a.policies:
-                    key = f"{name}_s{s}_L{load}_d{int(due)}"
+                    key = f"{name}_s{s}_L{load}_d{int(due)}" + (f"_x{a.ld_rh_scale:g}" if a.ld_rh_scale != 1 else "")
                     if (out / "runs" / f"{key}.json").exists():
                         continue
-                    sc = sc or generate(s, load, bg_due_min=due)
+                    sc = sc or generate(s, load, bg_due_min=due, ld_rh_scale=a.ld_rh_scale)
                     t0 = time.time()
                     sim = simulate(sc, POLICIES[name]())
                     m = summarize(sim)
                     f = flat(m)
-                    f.update(bg_due_min=due, run_s=round(time.time() - t0, 2))
+                    f.update(bg_due_min=due, ld_rh_scale=a.ld_rh_scale, run_s=round(time.time() - t0, 2))
                     tr = truck_rows(sim)
                     tr.insert(0, "key", key)
                     tr.to_csv(out / "trucks" / f"{key}.csv.gz", index=False)

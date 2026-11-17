@@ -48,7 +48,9 @@ def test_release_precedence_and_information(runs):
                 assert tk.drop_start >= tk.agv_arrival - EPS
             if tk.kind in ("GI", "GO"):
                 assert tk.pick_start >= sim.trucks[tk.truck_id].arrival - EPS
-            if tk.kind == "R":
+            if tk.kind == "R" and tk.truck_id is None:
+                assert tk.crane == SEA                        # loading rehandles: seaside YC in the real-time rules
+            elif tk.kind == "R":
                 assert tk.crane == LAND                       # real-time rules: the seaside YC never helps
                 tr = sim.trucks[tk.truck_id]
                 assert tk.dispatch >= (tr.arrival if name == "P1" else tr.gate_in) - EPS
@@ -180,3 +182,22 @@ def test_qc_stops_match_their_rules_and_can_be_switched_off():
             assert tk.pick_start - tk.agv_arrival - on.ds_buffer == pytest.approx(d)
         else:                                  # box at the QC after its QC time (noticed in the tick it ends)
             assert tk.end - 1.0 - EPS <= t <= tk.end + EPS
+
+
+def test_loading_rehandles_come_before_their_box_and_only_the_seaside_crane_does_them_in_p1():
+    from tarm.generators import generate
+    from tarm.sim import simulate
+    from tarm.policies import P1
+    from tarm.geometry import SEA
+    base = generate(5, 0.9, warmup_h=1, measure_h=6, tail_h=0.5)
+    more = generate(5, 0.9, warmup_h=1, measure_h=6, tail_h=0.5, ld_rh_scale=3.0)
+    n = lambda sc: sum(len(t.rehandles) for t in sc.sea_tasks)
+    assert n(more) > n(base) > 0 or n(more) > 0
+    assert [(t.id, t.qc_time) for t in base.sea_tasks] == [(t.id, t.qc_time) for t in more.sea_tasks]
+    sim = simulate(more, P1())
+    T = sim.tasks
+    for t in T.values():
+        if t.kind == "LD" and t.rehandles:
+            assert t.preds == [t.rehandles[-1]]
+            assert all(T[r].sea_id == t.id and T[r].crane == SEA and T[r].end <= t.pick_start + 1e-6
+                       for r in t.rehandles)

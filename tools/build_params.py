@@ -53,7 +53,7 @@ def slots40(share):
     return out
 
 
-MAIN_JOBS = {"DS", "LD", "GI", "GO", "AH:GO"}
+MAIN_JOBS = {"DS", "LD", "GI", "GO", "AH:GO", "AH:LD"}   # AH:LD explicit since 2026-11-17
 
 
 def background(Y: dict, days: float) -> dict:
@@ -100,7 +100,7 @@ def main(src: Path, dst: Path):
         shift[str(s)] = shift.get(str(s), 0.0) + v
     P = {
         "meta": {
-            "version": "virtual_v1",
+            "version": "virtual_v1",          # v1.3 (2026-11-17): + LD rehandles
             "note": "Virtual parameters: aggregated from operator records, then perturbed. Not real terminal values.",
             "quantiles": "p1..p99 (99 values); draws interpolate between them",
             "block": "average block of the terminal (totals / 23)",
@@ -174,6 +174,15 @@ def main(src: Path, dst: Path):
         "cycle_s": {t: round(float(np.mean(pq(Q["start_interval_s"][t]))), 1) for t in ("DS", "LD")},
         "ds_buffer_lifts": 2,           # platform slots: a late DS handover stops the QC only beyond this
     }
+    # added 2026-11-17: rehandles on top of a loading box (AH:LD), count per LD and bay shift; they left the
+    # seaside background work above (MAIN_JOBS)
+    rng = np.random.default_rng(SEED + 5)
+    ld_shift = {}
+    for k, v in Y["slot_shift_share"]["AH:LD"].items():
+        s_ = round(int(k) * SLOTS / SLOTS_SRC)
+        ld_shift[str(s_)] = ld_shift.get(str(s_), 0.0) + v
+    P["rehandle"]["ld_rh_cnt_share"] = ps({k: v for k, v in Y["rh_cnt_share"]["LD"].items() if int(k) <= 6})
+    P["rehandle"]["ld_shift_share"] = ps({k: v for k, v in ld_shift.items() if abs(int(k)) <= 10})
     dst.parent.mkdir(parents=True, exist_ok=True)
     dst.write_text(json.dumps(P, ensure_ascii=False, indent=1), encoding="utf-8")
     print("written", dst)

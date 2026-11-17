@@ -93,11 +93,27 @@ def summarize(sim) -> dict:
                     "empty_bays": c.bays["empty"], "loaded_bays": c.bays["loaded"],
                     "tasks": {k: sum(tk.kind == k for tk in done_here) for k in ("DS", "LD", "GI", "GO", "R")}}
     out["cranes"] = cr
-    rh = [tk for tk in T.values() if tk.kind == "R" and w0 <= sim.trucks[tk.truck_id].arrival < w1]
+    rh = [tk for tk in T.values() if tk.kind == "R" and tk.truck_id is not None
+          and w0 <= sim.trucks[tk.truck_id].arrival < w1]
     out["rehandles"] = {
         "n": len(rh),
         "by_sea_yc": sum(tk.crane == SEA for tk in rh),
         "before_arrival": sum(tk.end is not None and tk.end <= sim.trucks[tk.truck_id].arrival for tk in rh),
+    }
+    # rehandles on top of loading boxes (LD in the window): who did them, how early, and the QC stops of
+    # loading boxes that had rehandles
+    ldrh = [tk for tk in T.values() if tk.kind == "R" and tk.sea_id is not None and tk.sea_id in {x.id for x in sea}]
+    ld_with = [tk for tk in sea if tk.kind == "LD" and tk.rehandles]
+    lead = [T[tk.rehandles[-1]].end and (tk.pick_start - T[tk.rehandles[-1]].end) for tk in ld_with
+            if tk.pick_start is not None and T[tk.rehandles[-1]].end is not None]
+    out["ld_rehandles"] = {
+        "n": len(ldrh), "ld_with": len(ld_with),
+        "by_land_yc": sum(tk.crane == LAND for tk in ldrh),
+        "done_by_window": sum(T[tk.rehandles[-1]].end is not None and T[tk.rehandles[-1]].end <= tk.a + 1e-6
+                              for tk in ld_with),
+        "lead_s": _stats(lead),
+        "stop_s": float(sum(x[2] for x in stops if x[4] == "LD" and T[x[3]].rehandles)),
+        "late_n": sum(tk.pick_start is not None and tk.pick_start > tk.b + 1e-6 for tk in ld_with),
     }
     bg = {}
     for v, name in ((SEA, "sea_yc"), (LAND, "land_yc")):
@@ -141,6 +157,12 @@ def flat(m: dict) -> dict:
         "bg_overdue_land": m["background"]["land_yc"]["overdue_share"],
         "rh_pre": m["rehandles"]["before_arrival"], "rh_n": m["rehandles"]["n"], "min_gap": m["min_gap"],
         "rh_by_sea": m["rehandles"]["by_sea_yc"],
+        "ldrh_n": m.get("ld_rehandles", {}).get("n", 0),
+        "ldrh_by_land": m.get("ld_rehandles", {}).get("by_land_yc", 0),
+        "ld_with_rh": m.get("ld_rehandles", {}).get("ld_with", 0),
+        "ldrh_done_by_window": m.get("ld_rehandles", {}).get("done_by_window", 0),
+        "ldrh_late_n": m.get("ld_rehandles", {}).get("late_n", 0),
+        "ldrh_stop_min": m.get("ld_rehandles", {}).get("stop_s", 0.0) / 60,
         "plans": m.get("planner", {}).get("solved", 0),
         "solve_mean_s": m.get("planner", {}).get("solve_mean_s", 0.0),
         "solve_max_s": m.get("planner", {}).get("solve_max_s", 0.0),
