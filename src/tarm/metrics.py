@@ -136,6 +136,22 @@ def summarize(sim) -> dict:
             "tasks_max": int(max(x["n"] for x in solved)) if solved else 0,
             "overflow_plans": sum(x.get("overflow_trucks", 0) > 0 for x in solved),
         }
+        # plan stability (v4, 2026-11-18): plans and task starts inside the measurement window
+        win = [x for x in solved if w0 <= x["t"] < w1 and "stab_common" in x]
+        rc = sum(x["stab_rh_common"] for x in win)
+        sc = sum(x["stab_same_crane"] for x in win)
+        ps = getattr(sim.policy, "plan_S", {})
+        dev = [T[i].pick_start - s for i, s in ps.items()
+               if i in T and T[i].pick_start is not None and w0 <= T[i].pick_start < w1]
+        out["planner"]["stability"] = {
+            "plans": len(win),
+            "rh_switch_share": sum(x["stab_rh_switch"] for x in win) / rc if rc else 0.0,
+            "reorder_share": sum(x["stab_reorder"] for x in win) / sc if sc else 0.0,
+            "reorder_per_plan": float(np.mean([x["stab_reorder"] for x in win])) if win else 0.0,
+            "start_dev_abs_s": float(np.mean(np.abs(dev))) if dev else 0.0,
+            "start_dev_mean_s": float(np.mean(dev)) if dev else 0.0,
+            "start_dev_n": len(dev),
+        }
     return out
 
 
@@ -168,6 +184,10 @@ def flat(m: dict) -> dict:
         "solve_max_s": m.get("planner", {}).get("solve_max_s", 0.0),
         "optimal_share": m.get("planner", {}).get("optimal_share", np.nan),
         "fallbacks": m.get("planner", {}).get("fallbacks", 0),
+        "stab_rh_switch": m.get("planner", {}).get("stability", {}).get("rh_switch_share", np.nan),
+        "stab_reorder": m.get("planner", {}).get("stability", {}).get("reorder_share", np.nan),
+        "stab_dev_abs_min": m.get("planner", {}).get("stability", {}).get("start_dev_abs_s", np.nan) / 60,
+        "stab_dev_mean_min": m.get("planner", {}).get("stability", {}).get("start_dev_mean_s", np.nan) / 60,
         "qc_stop_n": m.get("qc", {}).get("stop_n", 0),
         "qc_stop_min": m.get("qc", {}).get("stop_sum_s", 0.0) / 60,
         "qc_stop_ld_min": m.get("qc", {}).get("stop_ld_s", 0.0) / 60,

@@ -73,3 +73,30 @@ def test_landside_crane_helps_with_loading_rehandles():
     assert ldrh and sim.n_done == len(T)
     assert all(t.end <= T[t.sea_id].pick_start + EPS for t in ldrh)
     assert any(t.crane == LAND for t in ldrh)
+
+
+def test_lis_len():
+    from tarm.policies.rolling import lis_len
+    assert lis_len([]) == 0 and lis_len([0, 1, 2]) == 3 and lis_len([2, 1, 0]) == 1 and lis_len([1, 0, 2, 3]) == 3
+
+
+def test_stability_recorded(runs):
+    sc, sims = runs
+    st = summarize(sims["P4"])["planner"]["stability"]
+    assert st["plans"] > 0 and st["start_dev_n"] > 0
+    assert 0.0 <= st["rh_switch_share"] <= 1.0 and 0.0 <= st["reorder_share"] <= 1.0
+
+
+def test_v4_execution_and_replan_options():
+    """time mode: a task in the latest plan is not started before its planned start; event-only and
+    period-only replanning run to the end safely."""
+    import math
+    sc = generate(4, 0.9, warmup_h=1, measure_h=3, tail_h=0.5)
+    for kw in ({"exec_mode": "time"}, {"period_s": math.inf}, {"replan_events": False, "period_s": 600.0}):
+        sim = simulate(sc, P4(time_limit_s=3.0, **kw))
+        assert sim.n_done == len(sim.tasks) and not sim.deadlock and sim.min_gap >= P.delta - EPS
+    seq = summarize(simulate(sc, P4(time_limit_s=3.0)))["planner"]["stability"]
+    tim = summarize(simulate(sc, P4(time_limit_s=3.0, exec_mode="time")))["planner"]["stability"]
+    assert tim["start_dev_mean_s"] >= seq["start_dev_mean_s"] - 1.0
+    with pytest.raises(ValueError):
+        P4(exec_mode="clock")

@@ -10,13 +10,13 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-MEAS = ["dwell_mean_min", "qc_stop_min", "ldrh_stop_min", "rh_by_sea", "rh_pre", "ldrh_by_land", "sea_late_n"]
+MEAS = ["stab_rh_switch", "stab_reorder", "stab_dev_abs_min", "stab_dev_mean_min", "dwell_mean_min", "qc_stop_min", "ldrh_stop_min", "rh_by_sea", "rh_pre", "ldrh_by_land", "sea_late_n"]
 
 
 def load(d):
     rows = [json.load(open(f))["flat"] for f in glob.glob(f"{d}/runs/*.json")]
     df = pd.DataFrame(rows)
-    for c in ("ds_buffer", "rho", "info_lead", "info_err"):
+    for c in ("ds_buffer", "rho", "info_lead", "info_err", "period_min"):
         if c not in df:
             df[c] = np.nan
     return df
@@ -27,6 +27,13 @@ def setting(r):
         return f"buffer {r['ds_buffer']:g}"
     if pd.notna(r["rho"]):
         return f"rho {r['rho']:g}"
+    if isinstance(r.get("exec_mode"), str) and r["exec_mode"] != "sequence":
+        return f"exec {r['exec_mode']}"
+    ev = r.get("replan_events", True)
+    per = r.get("period_min", np.nan)
+    if (isinstance(ev, (bool, np.bool_)) and not ev) or pd.notna(per):
+        per_s = "none" if pd.notna(per) and np.isinf(per) else (f"{per:g} min" if pd.notna(per) else "5 min")
+        return f"replan events {'on' if ev is not False else 'off'}, period {per_s}"
     if pd.notna(r["info_lead"]):
         err = r.get("info_err", np.nan)
         err = 0.2 if pd.isna(err) else err
