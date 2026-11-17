@@ -16,7 +16,7 @@ MEAS = ["dwell_mean_min", "qc_stop_min", "ldrh_stop_min", "rh_by_sea", "rh_pre",
 def load(d):
     rows = [json.load(open(f))["flat"] for f in glob.glob(f"{d}/runs/*.json")]
     df = pd.DataFrame(rows)
-    for c in ("ds_buffer", "rho", "info_lead"):
+    for c in ("ds_buffer", "rho", "info_lead", "info_err"):
         if c not in df:
             df[c] = np.nan
     return df
@@ -28,7 +28,9 @@ def setting(r):
     if pd.notna(r["rho"]):
         return f"rho {r['rho']:g}"
     if pd.notna(r["info_lead"]):
-        return f"lead {r['info_lead']:g} min"
+        err = r.get("info_err", np.nan)
+        err = 0.2 if pd.isna(err) else err
+        return f"lead {r['info_lead']:g} min, err {err:g}"
     return "base"
 
 
