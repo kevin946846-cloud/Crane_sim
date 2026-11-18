@@ -128,6 +128,7 @@ P4 − P2 = −3.2 ± 2.1분. 해측 지연 합은 P1·P4가 비슷하고(약 28
 | 보고서 | 내용 | 핵심 |
 |---|---|---|
 | `reports/2026-11-18_main30/` | 본실험 seed 30개(540회), 효과 분해, Holm 보정, 반복 수 근거 | P4 − P1 체류 −12.9 / −27.0 / −49.9분(부하 0.75 / 0.9 / 1.0, 30/30). 부하 0.9: 롤링 −11.8, 분담 −12.1, 게이트 정보 −3.1분 |
+| `reports/2026-11-19_sensitivity_night/` | 해측 피크(×1.25), 반출 리로케이션 양(×0.5·×1.4) | 결론 유지. 분담 효과는 리로케이션 양에 비례(−1.5 → −9.5 → −27.8분, 부하 0.9). 해측 피크엔 계획이 도움을 스스로 줄임 |
 | `reports/2026-11-18_capacity/` | 처리 능력 곡선(부하 0.75~1.2) | 지금 P1의 평균 체류를 유지하면 P4는 트럭을 약 21% 더 받는다 |
 | `reports/2026-11-18_mean_model/` | 평균 모형 대 변동 모형 | 부하 1.0에서 평균 모형은 P1 체류를 10분, QC 정지를 25~35% 적게 본다 |
 | `reports/2026-11-18_v4_rolling/` | 롤링 계획의 실행 방식·재계획 시점 | 계획 시각을 지키면 체류 +9~23분. 현행(순서만 따름, 사건 + 5분) 유지 |
@@ -136,7 +137,7 @@ P4 − P2 = −3.2 ± 2.1분. 해측 지연 합은 P1·P4가 비슷하고(약 28
 | `reports/2026-11-18_verification/` | 손 계산, 등가 정책, 극단 입력, 리틀의 법칙 | 모두 통과 |
 | `reports/2026-11-18_space_time/` | 두 크레인 위치-시간 그림 | 안전거리 유지, P4의 분담 모습 |
 
-v4에서 추가한 옵션: `generate(ds_buffer_lifts=, info_lead_min=, info_err_frac=, mean_model=)`, `Rolling(rho=, exec_mode=, period_s=, replan_events=)`, `simulate(sigma=)`. 실행: `tools/run_experiment.py --ds-buffer --rho --info-lead --info-err --exec-mode --period --no-events --mean-model`.
+v4에서 추가한 옵션: `generate(ds_buffer_lifts=, info_lead_min=, info_err_frac=, mean_model=, sea_scale=, go_rh_scale=)`, `Rolling(rho=, exec_mode=, period_s=, replan_events=)`, `simulate(sigma=)`. 실행: `tools/run_experiment.py --ds-buffer --rho --info-lead --info-err --exec-mode --period --no-events --mean-model --sea-scale --go-rh-scale`.
 
 ## 본실험 결과 v3: 적하·반출 리로케이션 통합 (2026-11-17, `reports/2026-11-17_ld_rehandle/`)
 
