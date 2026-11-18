@@ -228,6 +228,65 @@ def _ld_rehandles(rng: np.random.Generator, P: dict, sea: list, scale: float = 1
         t.rehandles = [(t.bay, int(np.clip(t.bay + int(pick(rng, shift)), 1, SLOTS))) for _ in range(n)]
 
 
+def _scale_sea(rng: np.random.Generator, P: dict, sea: list, scale: float, horizon: float,
+               agv_noise: bool = True) -> list:
+    """Seaside peak (2026-11-19, sensitivity): this block gets ``scale`` x its share of every call. The calls
+    and the base lifts stay exactly as drawn; each call gets Binomial(n, scale - 1) extra lifts, each copying
+    the kind and timing rules of a random lift of the same call, at a QC time inside the call's work span.
+    Own random stream, so the default scenario is unchanged."""
+    if scale <= 1.0:
+        return sea
+    sd = float(P["sea"]["agv_noise_sd_s"])
+    by_call: dict = {}
+    for t in sea:
+        by_call.setdefault(t.call_id, []).append(t)
+    extra, n = [], 0
+    for call in sorted(by_call):
+        ts = by_call[call]
+        k = int(rng.binomial(len(ts), scale - 1.0))
+        q0, q1 = min(t.qc_time for t in ts), max(t.qc_time for t in ts)
+        for _ in range(k):
+            tm = ts[int(rng.integers(len(ts)))]
+            qt = float(rng.uniform(q0, q1)) if q1 > q0 else tm.qc_time
+            bay = int(pick(rng, P["slots"][tm.kind]))
+            a = qt + (tm.a - tm.qc_time)
+            b = qt + (tm.b - tm.qc_time)
+            noise = float(np.clip(rng.normal(0, sd), -3 * sd, 3 * sd)) if sd > 0 else 0.0
+            n += 1
+            extra.append(SeaTask(f"X{n:05d}", tm.kind, bay, call, qt, a, b, a + (noise if agv_noise else 0.0)))
+    out = sea + [t for t in extra if 0 <= t.a < horizon]
+    out.sort(key=lambda x: x.a)
+    return out
+
+
+def _scale_go_rehandles(rng: np.random.Generator, P: dict, trucks: list, scale: float) -> None:
+    """Export relocations (2026-11-19, sensitivity): ``scale`` x the share of export boxes with at least one
+    relocation; the split among 1, 2, ... stays as in the data. Applied after the trucks are drawn, with its
+    own stream, so arrivals and all other truck inputs are unchanged. scale < 1 removes the relocations of
+    a random part of the boxes that have them; scale > 1 gives some boxes without relocations a count drawn
+    from the data's split of 1, 2, ..."""
+    if scale == 1.0:
+        return
+    R = P["rehandle"]
+    cnt = {int(k): float(v) for k, v in R["go_rh_cnt_share"].items()}
+    pos = sum(v for k, v in cnt.items() if k > 0)
+    cond = {str(k): v / pos for k, v in cnt.items() if k > 0}
+    target = min(1.0, pos * scale)
+    p_add = max(0.0, (target - pos) / (1.0 - pos)) if pos < 1 else 0.0
+    p_keep = min(1.0, target / pos) if pos > 0 else 0.0
+    for tr in trucks:
+        for j in tr.jobs:
+            if j.kind != "GO":
+                continue
+            u = float(rng.random())
+            if j.rehandles and scale < 1.0 and u >= p_keep:
+                j.rehandles = []
+            elif not j.rehandles and scale > 1.0 and u < p_add:
+                m = int(pick(rng, cond))
+                j.rehandles = [(j.bay, int(np.clip(j.bay + int(pick(rng, R["go_shift_share"])), 1, SLOTS)))
+                               for _ in range(m)]
+
+
 # ---------------------------------------------------------------- trucks --------------------------------------
 def _travel(rng, spec):
     return float(rng.triangular(spec["low"], spec["mode"], spec["high"])) * 60.0
@@ -318,7 +377,8 @@ def generate(seed: int, load: float = BASE_LOAD, params: dict | None = None, war
              measure_h: float = 48.0, tail_h: float = 2.0, start_dow: int = 0, start_hour: int = 0,
              background: bool = True, bg_due_min: float | None = None, ld_rh_scale: float = 1.0,
              ds_buffer_lifts: float | None = None, info_lead_min: float | None = None,
-             info_err_frac: float = 0.2, mean_model: bool = False) -> Scenario:
+             info_err_frac: float = 0.2, mean_model: bool = False, sea_scale: float = 1.0,
+             go_rh_scale: float = 1.0) -> Scenario:
     """Draw one scenario. ``load`` scales the truck arrival rate (1.0 = parameter file level, max 1.5;
     default 0.9 = today's terminal level, see tarm.config).
     ``background``: include the other crane work (housekeeping etc.); it does not depend on ``load``.
@@ -333,21 +393,25 @@ def generate(seed: int, load: float = BASE_LOAD, params: dict | None = None, war
       deviation ``info_err_frac`` x lead time (own random stream).
     ``mean_model`` (2026-11-18): AGV arrivals exactly as planned and gate-to-block travel fixed at its mean;
       vessel and truck arrivals stay random. Run it with ``simulate(..., sigma=0)`` so crane handling times are
-      their means too. All random draws are still made, so the other inputs match the default scenario."""
+      their means too. All random draws are still made, so the other inputs match the default scenario.
+    ``sea_scale`` (2026-11-19): this block's share of every call x sea_scale (> 1 adds lifts, same calls).
+    ``go_rh_scale`` (2026-11-19): share of export boxes with relocations x go_rh_scale (arrivals unchanged)."""
     if not 0 < load <= L_MAX:
         raise ValueError(f"load must be in (0, {L_MAX}]")
     P = params or load_params()
     horizon = (warmup_h + measure_h + tail_h) * 3600
     # independent streams (children of one seed sequence; adding a child leaves the others unchanged)
-    sea_rng, truck_rng, bg_rng, qc_rng, ldrh_rng, info_rng = (np.random.default_rng(s)
-                                                              for s in np.random.SeedSequence(seed).spawn(6))
+    sea_rng, truck_rng, bg_rng, qc_rng, ldrh_rng, info_rng, seax_rng, gorh_rng = (
+        np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(8))
     if ds_buffer_lifts is not None:
         P = copy.deepcopy(P)
         P["qc"]["ds_buffer_lifts"] = float(ds_buffer_lifts)
     sea = _sea(sea_rng, P, horizon, agv_noise=not mean_model)
+    sea = _scale_sea(seax_rng, P, sea, sea_scale, horizon, agv_noise=not mean_model)
     qc_link = _assign_qcs(qc_rng, P, sea)
     _ld_rehandles(ldrh_rng, P, sea, ld_rh_scale)
     trucks = _trucks(truck_rng, P, horizon, load, start_dow, start_hour, mean_travel_only=mean_model)
+    _scale_go_rehandles(gorh_rng, P, trucks, go_rh_scale)
     if info_lead_min is not None:
         _booking_info(seed, trucks, float(info_lead_min), float(info_err_frac))
     bg = _background(bg_rng, P, horizon, start_hour, bg_due_min) if background else []

@@ -62,6 +62,8 @@ def main():
                     help="rolling execution: sequence only (base) or also wait for the planned start")
     ap.add_argument("--period", type=float, default=None, help="max minutes between plans, rolling (base 5; inf)")
     ap.add_argument("--no-events", action="store_true", help="rolling: replan on the period only")
+    ap.add_argument("--sea-scale", type=float, default=1.0, help="this block's share of every call x (seaside peak)")
+    ap.add_argument("--go-rh-scale", type=float, default=1.0, help="share of export boxes with relocations x")
     ap.add_argument("--mean-model", action="store_true",
                     help="mean model: handling times, AGV arrivals and gate travel at their means (arrivals stay random)")
     a = ap.parse_args()
@@ -80,12 +82,15 @@ def main():
                            + (f"_exec{a.exec_mode}" if a.exec_mode is not None else "")
                            + (f"_per{a.period:g}" if a.period is not None else "")
                            + ("_ev0" if a.no_events else "")
-                           + ("_mean" if a.mean_model else ""))
+                           + ("_mean" if a.mean_model else "")
+                           + (f"_sea{a.sea_scale:g}" if a.sea_scale != 1.0 else "")
+                           + (f"_gorh{a.go_rh_scale:g}" if a.go_rh_scale != 1.0 else ""))
                     if (out / "runs" / f"{key}.json").exists():
                         continue
                     sc = sc or generate(s, load, bg_due_min=due, ld_rh_scale=a.ld_rh_scale,
                                         ds_buffer_lifts=a.ds_buffer, info_lead_min=a.info_lead,
-                                        info_err_frac=a.info_err, mean_model=a.mean_model)
+                                        info_err_frac=a.info_err, mean_model=a.mean_model,
+                                        sea_scale=a.sea_scale, go_rh_scale=a.go_rh_scale)
                     t0 = time.time()
                     kw = {}
                     if name in ("P2", "P4", "P2L", "P4L"):
@@ -100,7 +105,7 @@ def main():
                     sim = simulate(sc, POLICIES[name](**kw), **({"sigma": 0.0} if a.mean_model else {}))
                     m = summarize(sim)
                     f = flat(m)
-                    f.update(mean_model=a.mean_model, bg_due_min=due, ld_rh_scale=a.ld_rh_scale, ds_buffer=a.ds_buffer, rho=a.rho,
+                    f.update(mean_model=a.mean_model, sea_scale=a.sea_scale, go_rh_scale=a.go_rh_scale, bg_due_min=due, ld_rh_scale=a.ld_rh_scale, ds_buffer=a.ds_buffer, rho=a.rho,
                              exec_mode=a.exec_mode, period_min=a.period, replan_events=not a.no_events,
                              info_lead=a.info_lead, info_err=a.info_err if a.info_lead is not None else None,
                              model=config.MODEL_VERSION, run_s=round(time.time() - t0, 2))
