@@ -114,7 +114,7 @@ class Scenario:
 
 
 # ---------------------------------------------------------------- seaside -------------------------------------
-def _sea(rng: np.random.Generator, P: dict, horizon: float) -> list[SeaTask]:
+def _sea(rng: np.random.Generator, P: dict, horizon: float, agv_noise: bool = True) -> list[SeaTask]:
     C, S = P["calls"], P["sea"]
     W = float(S["window_W_s"])
     sd = float(S["agv_noise_sd_s"])
@@ -174,6 +174,8 @@ def _sea(rng: np.random.Generator, P: dict, horizon: float) -> list[SeaTask]:
             bay = pick(rng, P["slots"][kind])
             a = qt + ds_lag if kind == "DS" else qt - ld_lead
             noise = float(np.clip(rng.normal(0, sd), -3 * sd, 3 * sd)) if sd > 0 else 0.0
+            if not agv_noise:                  # mean model: the draw is still made so the stream stays aligned
+                noise = 0.0
             n += 1
             if Q:
                 b = a + ds_buffer if kind == "DS" else qt - ld_margin
@@ -231,7 +233,8 @@ def _travel(rng, spec):
     return float(rng.triangular(spec["low"], spec["mode"], spec["high"])) * 60.0
 
 
-def _trucks(rng: np.random.Generator, P: dict, horizon: float, load: float, start_dow: int, start_hour: int) -> list[Truck]:
+def _trucks(rng: np.random.Generator, P: dict, horizon: float, load: float, start_dow: int, start_hour: int,
+            mean_travel_only: bool = False) -> list[Truck]:
     TR, R = P["trucks"], P["rehandle"]
     hour = {int(k): v for k, v in TR["hour_share"].items()}
     dow = {int(k): v for k, v in TR["dow_share"].items()}
@@ -250,6 +253,8 @@ def _trucks(rng: np.random.Generator, P: dict, horizon: float, load: float, star
             u = rng.random()                         # thinning key: nested trucks across loads
             gate = hi * 3600 + float(t0)
             travel = _travel(rng, spec)
+            if mean_travel_only:                     # mean model: drawn (stream aligned) but replaced by the mean
+                travel = mean_travel
             combo = pick(rng, TR["combo_share"], cast=str)
             gi, go = combo.split("+")
             jobs = []
@@ -313,7 +318,7 @@ def generate(seed: int, load: float = BASE_LOAD, params: dict | None = None, war
              measure_h: float = 48.0, tail_h: float = 2.0, start_dow: int = 0, start_hour: int = 0,
              background: bool = True, bg_due_min: float | None = None, ld_rh_scale: float = 1.0,
              ds_buffer_lifts: float | None = None, info_lead_min: float | None = None,
-             info_err_frac: float = 0.2) -> Scenario:
+             info_err_frac: float = 0.2, mean_model: bool = False) -> Scenario:
     """Draw one scenario. ``load`` scales the truck arrival rate (1.0 = parameter file level, max 1.5;
     default 0.9 = today's terminal level, see tarm.config).
     ``background``: include the other crane work (housekeeping etc.); it does not depend on ``load``.
@@ -325,7 +330,10 @@ def generate(seed: int, load: float = BASE_LOAD, params: dict | None = None, war
       deadline is not changed.
     ``info_lead_min``: the terminal learns of each truck this many minutes before its block arrival (a booking
       lead time) instead of at gate-in; the arrival then known is the real one plus a normal error with standard
-      deviation ``info_err_frac`` x lead time (own random stream)."""
+      deviation ``info_err_frac`` x lead time (own random stream).
+    ``mean_model`` (2026-11-18): AGV arrivals exactly as planned and gate-to-block travel fixed at its mean;
+      vessel and truck arrivals stay random. Run it with ``simulate(..., sigma=0)`` so crane handling times are
+      their means too. All random draws are still made, so the other inputs match the default scenario."""
     if not 0 < load <= L_MAX:
         raise ValueError(f"load must be in (0, {L_MAX}]")
     P = params or load_params()
@@ -336,10 +344,10 @@ def generate(seed: int, load: float = BASE_LOAD, params: dict | None = None, war
     if ds_buffer_lifts is not None:
         P = copy.deepcopy(P)
         P["qc"]["ds_buffer_lifts"] = float(ds_buffer_lifts)
-    sea = _sea(sea_rng, P, horizon)
+    sea = _sea(sea_rng, P, horizon, agv_noise=not mean_model)
     qc_link = _assign_qcs(qc_rng, P, sea)
     _ld_rehandles(ldrh_rng, P, sea, ld_rh_scale)
-    trucks = _trucks(truck_rng, P, horizon, load, start_dow, start_hour)
+    trucks = _trucks(truck_rng, P, horizon, load, start_dow, start_hour, mean_travel_only=mean_model)
     if info_lead_min is not None:
         _booking_info(seed, trucks, float(info_lead_min), float(info_err_frac))
     bg = _background(bg_rng, P, horizon, start_hour, bg_due_min) if background else []
