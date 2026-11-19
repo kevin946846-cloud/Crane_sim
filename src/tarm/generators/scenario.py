@@ -378,7 +378,7 @@ def generate(seed: int, load: float = BASE_LOAD, params: dict | None = None, war
              background: bool = True, bg_due_min: float | None = None, ld_rh_scale: float = 1.0,
              ds_buffer_lifts: float | None = None, info_lead_min: float | None = None,
              info_err_frac: float = 0.2, mean_model: bool = False, sea_scale: float = 1.0,
-             go_rh_scale: float = 1.0) -> Scenario:
+             go_rh_scale: float = 1.0, fix_agv: bool = False, fix_travel: bool = False) -> Scenario:
     """Draw one scenario. ``load`` scales the truck arrival rate (1.0 = parameter file level, max 1.5;
     default 0.9 = today's terminal level, see tarm.config).
     ``background``: include the other crane work (housekeeping etc.); it does not depend on ``load``.
@@ -395,7 +395,9 @@ def generate(seed: int, load: float = BASE_LOAD, params: dict | None = None, war
       vessel and truck arrivals stay random. Run it with ``simulate(..., sigma=0)`` so crane handling times are
       their means too. All random draws are still made, so the other inputs match the default scenario.
     ``sea_scale`` (2026-11-19): this block's share of every call x sea_scale (> 1 adds lifts, same calls).
-    ``go_rh_scale`` (2026-11-19): share of export boxes with relocations x go_rh_scale (arrivals unchanged)."""
+    ``go_rh_scale`` (2026-11-19): share of export boxes with relocations x go_rh_scale (arrivals unchanged).
+    ``fix_agv`` / ``fix_travel`` (2026-11-19): one part of the mean model at a time (AGV arrivals as planned /
+      gate-to-block travel at its mean); ``mean_model`` = both, plus ``sigma=0`` in the simulator."""
     if not 0 < load <= L_MAX:
         raise ValueError(f"load must be in (0, {L_MAX}]")
     P = params or load_params()
@@ -406,11 +408,12 @@ def generate(seed: int, load: float = BASE_LOAD, params: dict | None = None, war
     if ds_buffer_lifts is not None:
         P = copy.deepcopy(P)
         P["qc"]["ds_buffer_lifts"] = float(ds_buffer_lifts)
-    sea = _sea(sea_rng, P, horizon, agv_noise=not mean_model)
-    sea = _scale_sea(seax_rng, P, sea, sea_scale, horizon, agv_noise=not mean_model)
+    agv_noise = not (mean_model or fix_agv)
+    sea = _sea(sea_rng, P, horizon, agv_noise=agv_noise)
+    sea = _scale_sea(seax_rng, P, sea, sea_scale, horizon, agv_noise=agv_noise)
     qc_link = _assign_qcs(qc_rng, P, sea)
     _ld_rehandles(ldrh_rng, P, sea, ld_rh_scale)
-    trucks = _trucks(truck_rng, P, horizon, load, start_dow, start_hour, mean_travel_only=mean_model)
+    trucks = _trucks(truck_rng, P, horizon, load, start_dow, start_hour, mean_travel_only=mean_model or fix_travel)
     _scale_go_rehandles(gorh_rng, P, trucks, go_rh_scale)
     if info_lead_min is not None:
         _booking_info(seed, trucks, float(info_lead_min), float(info_err_frac))

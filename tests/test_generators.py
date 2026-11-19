@@ -108,3 +108,15 @@ def test_background_due_time_override_changes_only_due_times():
            [(g.id, g.release, g.from_bay, g.to_bay) for g in b.bg_tasks]
     assert all(g.due - g.release == pytest.approx(7200) for g in b.bg_tasks)
     assert a.trucks == b.trucks and a.sea_tasks == b.sea_tasks
+
+
+def test_fix_sources_split_the_mean_model():
+    """v4 (2026-11-19): fixing AGV arrivals and gate travel one at a time; both together = mean model."""
+    base, mean = generate(5, 1.0), generate(5, 1.0, mean_model=True)
+    both = generate(5, 1.0, fix_agv=True, fix_travel=True)
+    agv, travel = generate(5, 1.0, fix_agv=True), generate(5, 1.0, fix_travel=True)
+    assert both.sea_tasks == mean.sea_tasks and both.trucks == mean.trucks
+    # AGV fixed: seaside changes, trucks unchanged; travel fixed: the reverse
+    assert agv.trucks == base.trucks and agv.sea_tasks == mean.sea_tasks
+    assert travel.sea_tasks == base.sea_tasks and travel.trucks == mean.trucks
+    assert all(t.arrival == pytest.approx(t.expected_arrival) for t in travel.trucks)

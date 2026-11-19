@@ -66,7 +66,10 @@ def main():
     ap.add_argument("--go-rh-scale", type=float, default=1.0, help="share of export boxes with relocations x")
     ap.add_argument("--mean-model", action="store_true",
                     help="mean model: handling times, AGV arrivals and gate travel at their means (arrivals stay random)")
+    ap.add_argument("--fix", nargs="+", choices=("handling", "agv", "travel"), default=None,
+                    help="part of the mean model: fix only these sources at their means (all three = --mean-model)")
     a = ap.parse_args()
+    fix = set(a.fix or ())
     out = Path(a.out)
     (out / "runs").mkdir(parents=True, exist_ok=True)
     (out / "trucks").mkdir(parents=True, exist_ok=True)
@@ -83,6 +86,7 @@ def main():
                            + (f"_per{a.period:g}" if a.period is not None else "")
                            + ("_ev0" if a.no_events else "")
                            + ("_mean" if a.mean_model else "")
+                           + (("_fix-" + "-".join(sorted(fix))) if fix else "")
                            + (f"_sea{a.sea_scale:g}" if a.sea_scale != 1.0 else "")
                            + (f"_gorh{a.go_rh_scale:g}" if a.go_rh_scale != 1.0 else ""))
                     if (out / "runs" / f"{key}.json").exists():
@@ -90,7 +94,8 @@ def main():
                     sc = sc or generate(s, load, bg_due_min=due, ld_rh_scale=a.ld_rh_scale,
                                         ds_buffer_lifts=a.ds_buffer, info_lead_min=a.info_lead,
                                         info_err_frac=a.info_err, mean_model=a.mean_model,
-                                        sea_scale=a.sea_scale, go_rh_scale=a.go_rh_scale)
+                                        sea_scale=a.sea_scale, go_rh_scale=a.go_rh_scale,
+                                        fix_agv="agv" in fix, fix_travel="travel" in fix)
                     t0 = time.time()
                     kw = {}
                     if name in ("P2", "P4", "P2L", "P4L"):
@@ -102,10 +107,10 @@ def main():
                             kw["period_s"] = a.period * 60.0
                         if a.no_events:
                             kw["replan_events"] = False
-                    sim = simulate(sc, POLICIES[name](**kw), **({"sigma": 0.0} if a.mean_model else {}))
+                    sim = simulate(sc, POLICIES[name](**kw), **({"sigma": 0.0} if (a.mean_model or "handling" in fix) else {}))
                     m = summarize(sim)
                     f = flat(m)
-                    f.update(mean_model=a.mean_model, sea_scale=a.sea_scale, go_rh_scale=a.go_rh_scale, bg_due_min=due, ld_rh_scale=a.ld_rh_scale, ds_buffer=a.ds_buffer, rho=a.rho,
+                    f.update(mean_model=a.mean_model, fix=",".join(sorted(fix)) or None, sea_scale=a.sea_scale, go_rh_scale=a.go_rh_scale, bg_due_min=due, ld_rh_scale=a.ld_rh_scale, ds_buffer=a.ds_buffer, rho=a.rho,
                              exec_mode=a.exec_mode, period_min=a.period, replan_events=not a.no_events,
                              info_lead=a.info_lead, info_err=a.info_err if a.info_lead is not None else None,
                              model=config.MODEL_VERSION, run_s=round(time.time() - t0, 2))
