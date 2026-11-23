@@ -47,11 +47,12 @@ plt.rcParams["font.family"] = "Noto Sans CJK JP"
 plt.rcParams["axes.unicode_minus"] = False
 
 LOAD = 1.0
-CATS = ["own", "own_rel", "other_sea", "other_rel", "truck", "bg", "idle"]
-CAT_LABEL = {"own": "그 작업 자체(주행·집기)", "own_rel": "그 작업의 리로케이션", "other_sea": "다른 양하·적하",
+CATS = ["own", "own_rel", "sea_before", "sea_jump", "other_rel", "truck", "bg", "idle"]
+CAT_LABEL = {"own": "그 작업 자체(주행·집기)", "own_rel": "그 작업의 리로케이션",
+             "sea_before": "먼저 온 AGV의 작업", "sea_jump": "나중에 온 AGV의 작업(순서 역전)",
              "other_rel": "다른 적하 리로케이션", "truck": "트럭 작업·반출 리로케이션", "bg": "배경 작업", "idle": "빈 시간"}
-CAT_COL = {"own": "#2f6fbd", "own_rel": "#5aa0e0", "other_sea": "#1b3f73", "other_rel": "#8fbce6",
-           "truck": "#d4762c", "bg": "#9aa4ae", "idle": "#d0d7de"}
+CAT_COL = {"own": "#2f6fbd", "own_rel": "#5aa0e0", "sea_before": "#1b3f73", "sea_jump": "#c0392b",
+           "other_rel": "#8fbce6", "truck": "#d4762c", "bg": "#9aa4ae", "idle": "#d0d7de"}
 MODEL_LABEL = {"full": "변동 모형", "agv": "AGV 도착 고정"}
 
 
@@ -65,7 +66,8 @@ def crane_intervals(sim):
 
 def classify(other, k):
     if other.kind in ("DS", "LD"):
-        return "other_sea"
+        # another seaside job: its AGV came before k's (a queue) or after (served out of arrival order)
+        return "sea_jump" if other.agv_arrival > k.agv_arrival else "sea_before"
     if other.kind == "R" and other.sea_id is not None:
         return "own_rel" if other.sea_id == k.id else "other_rel"
     if other.kind in ("GI", "GO", "R"):
@@ -178,7 +180,8 @@ def report(df, out):
            "| 지표 | P1 | P4 |", "|---|---|---|"]
     rows = [("qc_stop_min", "QC 정지(분/48h)"), ("agv_wait_total_min", "AGV 대기 합(분)"),
             ("wait_idle_min", "  └ 해측 YC 빈 시간"), ("wait_bg_min", "  └ 배경 작업"),
-            ("wait_other_sea_min", "  └ 다른 양하·적하"), ("wait_other_rel_min", "  └ 다른 적하 리로케이션"),
+            ("wait_sea_jump_min", "  └ 나중에 온 AGV의 작업(순서 역전)"),
+            ("wait_sea_before_min", "  └ 먼저 온 AGV의 작업"), ("wait_other_rel_min", "  └ 다른 적하 리로케이션"),
             ("wait_own_min", "  └ 그 작업 자체"), ("dwell_mean_min", "트럭 평균 체류(분)")]
     for col, lab in rows:
         cells = []

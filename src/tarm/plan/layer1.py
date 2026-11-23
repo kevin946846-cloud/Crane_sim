@@ -56,17 +56,19 @@ _CACHE: dict = {}
 
 
 def _key(scenario, p, *args):
-    # the cached plan also carries each task's realised AGV arrival, so that belongs in the key too
-    # (2026-11-23: without it, a full-variability and an AGV-fixed scenario of one seed shared one entry)
-    sig = tuple((s.id, round(s.a, 3), round(s.b, 3), round(s.agv_arrival, 3), s.bay, s.kind)
-                for s in scenario.sea_tasks)
+    sig = tuple((s.id, round(s.a, 3), round(s.b, 3), s.bay, s.kind) for s in scenario.sea_tasks)
     return (scenario.seed, hash(sig), repr(p), args)
 
 
 def sea_plan_mpetd(scenario, p: Params | None = None, chunk_h: float = 4.0, swap_window_s: float = 1800.0,
                    solver: str = "SCIP", time_limit_s: float = 10.0, rho: float = 100.0, stats: list | None = None):
     """Cached wrapper: the seaside plan depends only on the seaside work, so every load and policy of a
-    seed reuses one plan (common random numbers even if a solve hits its time limit)."""
+    seed reuses one plan (common random numbers even if a solve hits its time limit).
+
+    The cache holds the plan only (a, b). Each task's realised AGV arrival is added afterwards from the
+    scenario at hand (2026-11-23: it used to be cached too, so a full-variability and an AGV-fixed
+    scenario of one seed run in one process shared the first one's AGV arrivals; now they share the plan
+    and keep their own arrivals)."""
     p = p or Params()
     key = _key(scenario, p, chunk_h, swap_window_s, solver, time_limit_s, rho)
     if key not in _CACHE or stats is not None:
@@ -75,7 +77,7 @@ def sea_plan_mpetd(scenario, p: Params | None = None, chunk_h: float = 4.0, swap
     plan, st = _CACHE[key]
     if stats is not None:
         stats.extend(st)
-    return plan
+    return {s.id: (plan[s.id][0], plan[s.id][1], plan[s.id][0] + (s.agv_arrival - s.a)) for s in scenario.sea_tasks}
 
 
 def _sea_plan_mpetd(scenario, p, chunk_h, swap_window_s, solver, time_limit_s, rho, stats):
@@ -136,7 +138,7 @@ def _sea_plan_mpetd(scenario, p, chunk_h, swap_window_s, solver, time_limit_s, r
     out = {}
     for s in tasks:
         a = S_all[s.id] + lead[s.id]
-        out[s.id] = (a, _b_out(s, a), a + (s.agv_arrival - s.a))
+        out[s.id] = (a, _b_out(s, a))          # realised AGV arrival: added by the cached wrapper
     return out
 
 

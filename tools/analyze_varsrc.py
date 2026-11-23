@@ -127,24 +127,26 @@ def main(main_dir, mean_dir, src_dir, out, seeds=None):
         md += ["", "\\* 같은 seed 짝 차이의 95% 신뢰구간이 0을 포함하지 않음. "
                "반응 차이 = (P4의 변화) − (P1의 변화), seed별로 계산. 양수면 그 변동을 껐을 때 P1이 P4보다 더 좋아진다는 뜻.", ""]
 
-    # figure: P1 dwell difference vs full, by model
-    fig, ax = plt.subplots(figsize=(7.5, 3.8))
+    # figure: difference vs the full model, by source: truck dwell and QC stops
+    fig, axes = plt.subplots(1, 2, figsize=(10, 3.9), sharey=True)
     ms = ["handling", "agv", "travel", "mean"]
-    for i, pol in enumerate(["P1", "P4"]):
-        vals = [paired(df, "dwell_mean_min", pol, mo) for mo in ms]
-        y = np.arange(len(ms)) + (0.18 if pol == "P1" else -0.18)
-        ax.errorbar([v[0] for v in vals], y, xerr=[v[1] for v in vals], fmt="o", capsize=3,
-                    color="#8a8a8a" if pol == "P1" else "#2f6fdb", label=pol)
-    ax.axvline(0, color="#444", lw=1)
-    ax.set_yticks(range(len(ms)))
-    ax.set_yticklabels([LABEL[m] for m in ms])
-    ax.set_xlabel("변동 모형 대비 트럭 평균 체류 차이(분, 95% 구간)")
-    ax.set_title(f"부하 {LOAD}: 어느 변동을 끄면 체류가 달라지나")
-    ax.grid(axis="x", alpha=0.3)
-    ax.legend(loc="lower left")
+    for ax, (m, lab) in zip(axes, MEAS[:2]):
+        for pol in ["P1", "P4"]:
+            vals = [paired(df, m, pol, mo) for mo in ms]
+            y = np.arange(len(ms)) + (0.16 if pol == "P1" else -0.16)
+            ax.errorbar([v[0] for v in vals], y, xerr=[v[1] for v in vals], fmt="o", capsize=3, ms=5,
+                        color="#8a8a8a" if pol == "P1" else "#2f6fdb", label=pol)
+        ax.axvline(0, color="#444", lw=1)
+        ax.set_yticks(range(len(ms)))
+        ax.set_yticklabels([LABEL[k] for k in ms])
+        ax.set_xlabel(f"변동 모형 대비 차이: {lab} (95% 구간)", fontsize=9)
+        ax.grid(axis="x", alpha=0.3)
+        ax.spines[["top", "right"]].set_visible(False)
+    axes[1].legend(loc="upper right", frameon=False)
+    fig.suptitle(f"부하 {LOAD}, seed {SEEDS.start}~{SEEDS.stop - 1}: 어느 변동을 끄면 결과가 달라지나", fontsize=11, x=0.01, ha="left")
     fig.tight_layout()
     fig.savefig(out / "fig_sources.png", dpi=150)
-    md += ["그림 `fig_sources.png`: 변동 모형 대비 체류 차이(P1 회색, P4 파랑).", ""]
+    md += ["그림 `fig_sources.png`: 변동 모형 대비 체류·QC 정지 차이(P1 회색, P4 파랑).", ""]
     (out / "tables.md").write_text("\n".join(md), encoding="utf-8")
     df.to_csv(out / "runs.csv", index=False)
     print("\n".join(md))
