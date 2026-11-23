@@ -47,3 +47,16 @@ def test_cached_across_loads():
     a = sea_plan_mpetd(generate(5, 0.75, warmup_h=1, measure_h=8, tail_h=1))
     b = sea_plan_mpetd(generate(5, 1.0, warmup_h=1, measure_h=8, tail_h=1))
     assert a is b
+
+
+def test_cache_keeps_agv_noise_apart():
+    """2026-11-23: the plan carries the realised AGV arrival, so a full-variability scenario and an
+    AGV-fixed one of the same seed must not share a cache entry (both orders of calls)."""
+    kw = dict(warmup_h=1, measure_h=8, tail_h=1)
+    for first in (False, True):
+        sea_plan_mpetd(generate(6, 1.0, fix_agv=first, **kw))
+        fixed = sea_plan_mpetd(generate(6, 1.0, fix_agv=True, **kw))
+        noisy = sea_plan_mpetd(generate(6, 1.0, **kw))
+        assert all(r[2] == pytest.approx(r[0]) for r in fixed.values())       # AGV exactly as planned
+        assert any(abs(r[2] - r[0]) > 1 for r in noisy.values())
+        assert {i: r[:2] for i, r in fixed.items()} == {i: r[:2] for i, r in noisy.items()}   # same plan

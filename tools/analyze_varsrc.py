@@ -4,6 +4,8 @@ Fixes one source at a time at its mean (crane handling times, AGV arrivals, gate
 compares with the full variability model (main runs) and the full mean model (all three fixed), same seeds.
 
     python tools/analyze_varsrc.py results/v3_main results/v4_mean results/v4_varsrc reports/2026-11-19_variability_sources
+    python tools/analyze_varsrc.py results/v3_main,results/v4_main30 results/v4_mean results/v4_varsrc \
+        reports/2026-11-19_variability_sources 1-30          (2026-11-23: 30 seeds; main runs from two folders)
 """
 from __future__ import annotations
 
@@ -24,7 +26,7 @@ plt.rcParams["font.family"] = "Noto Sans CJK JP"
 plt.rcParams["axes.unicode_minus"] = False
 
 LOAD = 1.0
-SEEDS = range(1, 11)
+SEEDS = range(1, 11)          # replaced by the optional 5th argument, e.g. 1-30
 MEAS = [("dwell_mean_min", "트럭 평균 체류(분)"), ("qc_stop_min", "QC 정지(분/48h)"), ("sea_late_n", "해측 마감 초과(건)")]
 LABEL = {"full": "변동 모형(본실험)", "handling": "작업시간 흔들림만 끔", "agv": "AGV 도착만 고정",
          "travel": "게이트 주행만 고정", "mean": "평균 모형(셋 다 고정)"}
@@ -41,7 +43,8 @@ def load(main_dir, mean_dir, src_dir):
             r = json.load(open(f))["flat"]
             r["model"] = model
             rows.append(r)
-    add(f"{main_dir}/runs/*_L{LOAD}_d60.json", "full", lambda n: n.count("_") == 3)
+    for d in main_dir.split(","):
+        add(f"{d}/runs/*_L{LOAD}_d60.json", "full", lambda n: n.count("_") == 3)
     add(f"{mean_dir}/runs/*_L{LOAD}_d60_mean.json", "mean", lambda n: n.endswith("_d60_mean"))
     for s in ("handling", "agv", "travel"):
         add(f"{src_dir}/runs/*_L{LOAD}_d60_fix-{s}.json", s, lambda n: True)
@@ -59,6 +62,17 @@ def paired(df, m, pol, a, b="full"):
     return d.mean(), hw, len(d)
 
 
+def response_gap(df, m, model):
+    """(P4: model - full) - (P1: model - full), same seed: does fixing a source help P1 more than P4?"""
+    def d(pol):
+        x = df[(df.model == model) & (df.policy == pol)].set_index("seed")[m]
+        y = df[(df.model == "full") & (df.policy == pol)].set_index("seed")[m]
+        return x - y
+    g = (d("P4") - d("P1")).dropna().values
+    hw = stats.t.ppf(0.975, len(g) - 1) * g.std(ddof=1) / np.sqrt(len(g))
+    return g.mean(), hw
+
+
 def effect(df, m, model):
     x = df[(df.model == model) & (df.policy == "P4")].set_index("seed")[m]
     y = df[(df.model == model) & (df.policy == "P1")].set_index("seed")[m]
@@ -68,7 +82,11 @@ def effect(df, m, model):
     return d.mean(), hw
 
 
-def main(main_dir, mean_dir, src_dir, out):
+def main(main_dir, mean_dir, src_dir, out, seeds=None):
+    global SEEDS
+    if seeds:
+        a, _, b = seeds.partition("-")
+        SEEDS = range(int(a), int(b or a) + 1)
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     df = load(main_dir, mean_dir, src_dir)
@@ -81,30 +99,33 @@ def main(main_dir, mean_dir, src_dir, out):
           "- 작업시간 흔들림만 끔: 크레인 집기·내리기 시간 = 평균(로그정규 σ 0.45 → 0)",
           "- AGV 도착만 고정: AGV가 계획 시각에 정확히 도착",
           "- 게이트 주행만 고정: 게이트 → 블록 주행 = 평균",
-          f"- P1, P4, 부하 {LOAD}, seed 1~10. 기준은 같은 seed의 본실험(변동 모형)과 평균 모형.", "",
+          f"- P1, P4, 부하 {LOAD}, seed {SEEDS.start}~{SEEDS.stop - 1}. 기준은 같은 seed의 본실험(변동 모형)과 평균 모형.", "",
           "```",
-          "python tools/run_experiment.py --out results/v4_varsrc --policies P1 P4 --loads 1.0 --seeds 1-10 --fix handling",
-          "python tools/run_experiment.py --out results/v4_varsrc --policies P1 P4 --loads 1.0 --seeds 1-10 --fix agv",
-          "python tools/run_experiment.py --out results/v4_varsrc --policies P1 P4 --loads 1.0 --seeds 1-10 --fix travel",
-          f"python tools/analyze_varsrc.py {main_dir} {mean_dir} {src_dir} {out}",
+          f"python tools/run_experiment.py --out results/v4_varsrc --policies P1 P4 --loads 1.0 --seeds {SEEDS.start}-{SEEDS.stop - 1} --fix handling",
+          f"python tools/run_experiment.py --out results/v4_varsrc --policies P1 P4 --loads 1.0 --seeds {SEEDS.start}-{SEEDS.stop - 1} --fix agv",
+          f"python tools/run_experiment.py --out results/v4_varsrc --policies P1 P4 --loads 1.0 --seeds {SEEDS.start}-{SEEDS.stop - 1} --fix travel",
+          f"python tools/analyze_varsrc.py {main_dir} {mean_dir} {src_dir} {out}" + (f" {seeds}" if seeds else ""),
           "```", "",
           "확인: `--fix handling agv travel`(셋 다 고정)은 `--mean-model`과 결과가 모든 지표에서 같다(P1·P4, seed 1).", "",
           "실행 수: " + ", ".join(f"{LABEL[m]} {int(counts.loc[m].sum())}" for m in models if m in counts.index), ""]
     for m, lab in MEAS:
-        md += [f"## {lab}", "", "| 모형 | P1 | P4 | P1: 변동 모형 대비 | P4: 변동 모형 대비 | P4 − P1 |", "|---|---|---|---|---|---|"]
+        md += [f"## {lab}", "", "| 모형 | P1 | P4 | P1: 변동 모형 대비 | P4: 변동 모형 대비 | 반응 차이 (P4 − P1) | P4 − P1 |", "|---|---|---|---|---|---|---|"]
         for mo in models:
             p1 = df[(df.model == mo) & (df.policy == "P1")][m].mean()
             p4 = df[(df.model == mo) & (df.policy == "P4")][m].mean()
             if mo == "full":
-                c1 = c4 = "—"
+                c1 = c4 = rg = "—"
             else:
                 a, h, _ = paired(df, m, "P1", mo)
                 b, h2, _ = paired(df, m, "P4", mo)
                 c1 = f"{a:+.1f} ± {h:.1f}" + (" *" if abs(a) > h else "")
                 c4 = f"{b:+.1f} ± {h2:.1f}" + (" *" if abs(b) > h2 else "")
+                g, gh = response_gap(df, m, mo)
+                rg = f"{g:+.1f} ± {gh:.1f}" + (" *" if abs(g) > gh else "")
             e, eh = effect(df, m, mo)
-            md.append(f"| {LABEL[mo]} | {p1:.1f} | {p4:.1f} | {c1} | {c4} | {e:+.1f} ± {eh:.1f} |")
-        md += ["", "\\* 같은 seed 짝 차이의 95% 신뢰구간이 0을 포함하지 않음.", ""]
+            md.append(f"| {LABEL[mo]} | {p1:.1f} | {p4:.1f} | {c1} | {c4} | {rg} | {e:+.1f} ± {eh:.1f} |")
+        md += ["", "\\* 같은 seed 짝 차이의 95% 신뢰구간이 0을 포함하지 않음. "
+               "반응 차이 = (P4의 변화) − (P1의 변화), seed별로 계산. 양수면 그 변동을 껐을 때 P1이 P4보다 더 좋아진다는 뜻.", ""]
 
     # figure: P1 dwell difference vs full, by model
     fig, ax = plt.subplots(figsize=(7.5, 3.8))

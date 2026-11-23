@@ -56,7 +56,10 @@ _CACHE: dict = {}
 
 
 def _key(scenario, p, *args):
-    sig = tuple((s.id, round(s.a, 3), round(s.b, 3), s.bay, s.kind) for s in scenario.sea_tasks)
+    # the cached plan also carries each task's realised AGV arrival, so that belongs in the key too
+    # (2026-11-23: without it, a full-variability and an AGV-fixed scenario of one seed shared one entry)
+    sig = tuple((s.id, round(s.a, 3), round(s.b, 3), round(s.agv_arrival, 3), s.bay, s.kind)
+                for s in scenario.sea_tasks)
     return (scenario.seed, hash(sig), repr(p), args)
 
 
