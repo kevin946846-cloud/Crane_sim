@@ -136,6 +136,19 @@ def summarize(sim) -> dict:
             "tasks_max": int(max(x["n"] for x in solved)) if solved else 0,
             "overflow_plans": sum(x.get("overflow_trucks", 0) > 0 for x in solved),
         }
+        # horizon study (v4, 2026-11-26): plans inside the measurement window
+        hw = [x for x in solved if w0 <= x["t"] < w1]
+        out["planner"]["window"] = {
+            "plans": len(hw),
+            "overflow_share": float(np.mean([x.get("overflow_trucks", 0) > 0 for x in hw])) if hw else 0.0,
+            "cap_share": float(np.mean([x.get("overflow_cap", 0) == 1 for x in hw])) if hw else 0.0,
+            "tasks_mean": float(np.mean([x["n"] for x in hw])) if hw else 0.0,
+            "sea_mean": float(np.mean([x.get("n_sea", 0) for x in hw])) if hw else 0.0,
+            "truck_tasks_mean": float(np.mean([x.get("n_truck_tasks", 0) for x in hw])) if hw else 0.0,
+            "ldrh_mean": float(np.mean([x.get("n_ld_rh", 0) for x in hw])) if hw else 0.0,
+            "optimal_share": float(np.mean([x["status"] == "optimal" for x in hw])) if hw else 0.0,
+            "solve_mean_s": float(np.mean([x["solve_s"] for x in hw])) if hw else 0.0,
+        }
         # plan stability (v4, 2026-11-18): plans and task starts inside the measurement window
         win = [x for x in solved if w0 <= x["t"] < w1 and "stab_common" in x]
         rc = sum(x["stab_rh_common"] for x in win)
@@ -184,6 +197,14 @@ def flat(m: dict) -> dict:
         "solve_max_s": m.get("planner", {}).get("solve_max_s", 0.0),
         "optimal_share": m.get("planner", {}).get("optimal_share", np.nan),
         "fallbacks": m.get("planner", {}).get("fallbacks", 0),
+        "plan_overflow_share": m.get("planner", {}).get("window", {}).get("overflow_share", np.nan),
+        "plan_cap_share": m.get("planner", {}).get("window", {}).get("cap_share", np.nan),
+        "plan_tasks_mean": m.get("planner", {}).get("window", {}).get("tasks_mean", np.nan),
+        "plan_sea_mean": m.get("planner", {}).get("window", {}).get("sea_mean", np.nan),
+        "plan_truck_tasks_mean": m.get("planner", {}).get("window", {}).get("truck_tasks_mean", np.nan),
+        "plan_ldrh_mean": m.get("planner", {}).get("window", {}).get("ldrh_mean", np.nan),
+        "plan_optimal_share": m.get("planner", {}).get("window", {}).get("optimal_share", np.nan),
+        "plan_solve_mean_s": m.get("planner", {}).get("window", {}).get("solve_mean_s", np.nan),
         "stab_rh_switch": m.get("planner", {}).get("stability", {}).get("rh_switch_share", np.nan),
         "stab_reorder": m.get("planner", {}).get("stability", {}).get("reorder_share", np.nan),
         "stab_dev_abs_min": m.get("planner", {}).get("stability", {}).get("start_dev_abs_s", np.nan) / 60,

@@ -100,3 +100,13 @@ def test_v4_execution_and_replan_options():
     assert tim["start_dev_mean_s"] >= seq["start_dev_mean_s"] - 1.0
     with pytest.raises(ValueError):
         P4(exec_mode="clock")
+
+
+def test_v4_horizon_and_task_cap_recorded():
+    """Look-ahead and task cap are options; plans record whether trucks were cut by the cap or the horizon."""
+    sc = generate(4, 0.9, warmup_h=1, measure_h=3, tail_h=0.5)
+    tight = summarize(simulate(sc, P4(max_tasks=6)))["planner"]["window"]
+    short = summarize(simulate(sc, P4(horizon_s=15 * 60.0)))["planner"]["window"]
+    assert tight["cap_share"] > 0 and tight["tasks_mean"] <= 6 + 12     # seaside tasks are never cut
+    assert short["overflow_share"] > 0 and short["cap_share"] < tight["cap_share"]
+    assert short["sea_mean"] <= tight["sea_mean"] + 1e-9

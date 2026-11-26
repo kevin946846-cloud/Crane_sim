@@ -169,10 +169,13 @@ class Rolling(Policy):
         # trucks, first come first served, while their landside work fits in the horizon (and the size limit)
         overflow = []
         work = 0.0
+        cut_by_cap = False                     # first truck left out because of the task cap (not the horizon)
         for tr in self._trucks_in_scope(sim):
             todo = sim.remaining(tr)
             need = sum(T[i].h_plan(p) + self.empty_trip_s for i in todo)
             if overflow or (work > 0 and work + need > self.horizon_s) or len(mt) + len(todo) > self.max_tasks:
+                if not overflow:
+                    cut_by_cap = not (work > 0 and work + need > self.horizon_s)
                 overflow.append(tr)
                 continue
             work += need
@@ -195,7 +198,7 @@ class Rolling(Policy):
                         prec.append((q, i, T[q].h_plan(p)))
         n_truck = sum(1 for m in mt if m.fixed_start is None and m.id not in sea)    # truck tasks + LD rehandles
         rec = {"t": t0, "n": len(mt), "n_truck_tasks": n_truck - n_ldrh, "n_ld_rh": n_ldrh, "n_sea": len(sea),
-               "overflow_trucks": len(overflow)}
+               "overflow_trucks": len(overflow), "overflow_cap": int(cut_by_cap)}
         if n_truck == 0:                       # nothing to decide: the seaside crane follows the seaside order
             self.queue = {SEA: [], LAND: []}
             self.has_plan = True

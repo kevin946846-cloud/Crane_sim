@@ -62,6 +62,8 @@ def main():
                     help="rolling execution: sequence only (base) or also wait for the planned start")
     ap.add_argument("--period", type=float, default=None, help="max minutes between plans, rolling (base 5; inf)")
     ap.add_argument("--no-events", action="store_true", help="rolling: replan on the period only")
+    ap.add_argument("--horizon", type=float, default=None, help="rolling look-ahead in minutes (base 60)")
+    ap.add_argument("--max-tasks", type=int, default=None, help="rolling: max tasks per plan (base 40)")
     ap.add_argument("--sea-scale", type=float, default=1.0, help="this block's share of every call x (seaside peak)")
     ap.add_argument("--go-rh-scale", type=float, default=1.0, help="share of export boxes with relocations x")
     ap.add_argument("--mean-model", action="store_true",
@@ -85,6 +87,8 @@ def main():
                            + (f"_exec{a.exec_mode}" if a.exec_mode is not None else "")
                            + (f"_per{a.period:g}" if a.period is not None else "")
                            + ("_ev0" if a.no_events else "")
+                           + (f"_hor{a.horizon:g}" if a.horizon is not None else "")
+                           + (f"_cap{a.max_tasks}" if a.max_tasks is not None else "")
                            + ("_mean" if a.mean_model else "")
                            + (("_fix-" + "-".join(sorted(fix))) if fix else "")
                            + (f"_sea{a.sea_scale:g}" if a.sea_scale != 1.0 else "")
@@ -107,11 +111,17 @@ def main():
                             kw["period_s"] = a.period * 60.0
                         if a.no_events:
                             kw["replan_events"] = False
+                        if a.horizon is not None:
+                            kw["horizon_s"] = a.horizon * 60.0
+                        if a.max_tasks is not None:
+                            kw["max_tasks"] = a.max_tasks
                     sim = simulate(sc, POLICIES[name](**kw), **({"sigma": 0.0} if (a.mean_model or "handling" in fix) else {}))
                     m = summarize(sim)
                     f = flat(m)
                     f.update(mean_model=a.mean_model, fix=",".join(sorted(fix)) or None, sea_scale=a.sea_scale, go_rh_scale=a.go_rh_scale, bg_due_min=due, ld_rh_scale=a.ld_rh_scale, ds_buffer=a.ds_buffer, rho=a.rho,
                              exec_mode=a.exec_mode, period_min=a.period, replan_events=not a.no_events,
+                             horizon_min=a.horizon if a.horizon is not None else 60.0,
+                             max_tasks=a.max_tasks if a.max_tasks is not None else 40,
                              info_lead=a.info_lead, info_err=a.info_err if a.info_lead is not None else None,
                              model=config.MODEL_VERSION, run_s=round(time.time() - t0, 2))
                     tr = truck_rows(sim)
