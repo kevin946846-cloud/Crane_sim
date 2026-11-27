@@ -109,6 +109,23 @@ def load_outcomes() -> dict:
     return out
 
 
+def build_dist():
+    """Single file for sharing: ui/index.html with every ui/data/*.js script inlined."""
+    index = ROOT / "ui" / "index.html"
+    if not index.exists():
+        return
+
+    def inline(m):
+        f = ROOT / "ui" / "data" / m.group(1)
+        return ("<script>\n" + f.read_text(encoding="utf-8") + "</script>") if f.exists() else m.group(0)
+
+    html = re.sub(r'<script src="data/([\w.-]+\.js)"></script>', inline, index.read_text(encoding="utf-8"))
+    dist = ROOT / "ui" / "dist" / "crane_sim_ui.html"
+    dist.parent.mkdir(parents=True, exist_ok=True)
+    dist.write_text(html, encoding="utf-8")
+    print(f"single file -> {dist.relative_to(ROOT)}")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--seeds", default="1-30")
@@ -128,15 +145,7 @@ def main() -> None:
     out.write_text("window.INPUTS = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")
     print(f"{len(rows)} scenarios -> {out}")
 
-    index = ROOT / "ui" / "index.html"
-    if index.exists():   # single file for sharing: inline the data script
-        html = index.read_text(encoding="utf-8")
-        js = out.read_text(encoding="utf-8")
-        html = re.sub(r'<script src="data/inputs\.js"></script>', lambda m: "<script>\n" + js + "</script>", html)
-        dist = ROOT / "ui" / "dist" / "crane_sim_ui.html"
-        dist.parent.mkdir(parents=True, exist_ok=True)
-        dist.write_text(html, encoding="utf-8")
-        print(f"single file -> {dist}")
+    build_dist()
 
 
 if __name__ == "__main__":

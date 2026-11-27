@@ -30,15 +30,10 @@ OUT_BASE = ROOT / "results" / "ui_runs"
 MAX_RUNS = 30
 POLICIES = ["P1", "P2", "P3", "P4", "P2L", "P4L"]
 ROLLING = {"P2", "P4", "P2L", "P4L"}
-METRICS = ["dwell_mean_min", "dwell_p95_min", "wait_mean_min", "qc_stop_min", "sea_late_n", "util_land", "util_sea",
-           "rh_n", "rh_by_sea", "optimal_share", "trucks", "run_s"]
-PAIRED = ["dwell_mean_min", "qc_stop_min", "sea_late_n"]
+# same order as ui/data/past_runs.js (tools/export_past_runs.py)
+METRICS = ["dwell_mean_min", "dwell_p95_min", "qc_stop_min", "sea_late_n", "util_land", "rh_n", "rh_by_sea", "run_s"]
 # rough seconds per run at load 0.9 (v4 main runs, 30 seeds); load 1.0 is about 1.5 x
 EST_S = {"P1": 3, "P3": 3, "P2L": 18, "P4L": 22, "P2": 28, "P4": 35}
-T975 = {1: 12.706, 2: 4.303, 3: 3.182, 4: 2.776, 5: 2.571, 6: 2.447, 7: 2.365, 8: 2.306, 9: 2.262, 10: 2.228,
-        11: 2.201, 12: 2.179, 13: 2.160, 14: 2.145, 15: 2.131, 16: 2.120, 17: 2.110, 18: 2.101, 19: 2.093,
-        20: 2.086, 21: 2.080, 22: 2.074, 23: 2.069, 24: 2.064, 25: 2.060, 26: 2.056, 27: 2.052, 28: 2.048, 29: 2.045}
-
 JOBS = {}
 LOCK = threading.Lock()
 
@@ -116,22 +111,16 @@ def seeds_spec(seeds):
     return ",".join(parts)
 
 
-def ci(vals):
-    n = len(vals)
-    m = sum(vals) / n
-    if n < 2:
-        return m, None
-    sd = math.sqrt(sum((v - m) ** 2 for v in vals) / (n - 1))
-    return m, T975.get(n - 1, 1.96) * sd / math.sqrt(n)
-
-
 def ok(v):
     return isinstance(v, (int, float)) and math.isfinite(v)
 
 
-def mean_ok(vals):
-    v = [x for x in vals if ok(x)]
-    return sum(v) / len(v) if v else None
+def read_run(f):
+    try:
+        flat = json.loads(f.read_text(encoding="utf-8"))["flat"]
+    except (OSError, ValueError, KeyError):
+        return None
+    return {k: (flat.get(k) if ok(flat.get(k)) else None) for k in METRICS}
 
 
 def collect(job):
@@ -141,37 +130,35 @@ def collect(job):
             for s in job["seeds"]:
                 f = job["out"] / "runs" / f"{run_key(p, s, L, job['opts'])}.json"
                 if f.exists():
-                    try:
-                        flat = json.loads(f.read_text(encoding="utf-8"))["flat"]
-                    except (OSError, ValueError, KeyError):
-                        continue
-                    rows.append({"policy": p, "load": L, "seed": s, **{k: flat.get(k) for k in METRICS}})
-    summary = []
-    for L in job["loads"]:
-        for p in job["policies"]:
-            rs = [r for r in rows if r["policy"] == p and r["load"] == L]
-            if rs:
-                summary.append({"policy": p, "load": L, "n": len(rs),
-                                **{k: mean_ok([r[k] for r in rs]) for k in METRICS}})
-    base = "P1" if "P1" in job["policies"] else job["policies"][0]
-    paired = []
-    for L in job["loads"]:
-        b = {r["seed"]: r for r in rows if r["policy"] == base and r["load"] == L}
-        for p in job["policies"]:
-            if p == base:
-                continue
-            a = {r["seed"]: r for r in rows if r["policy"] == p and r["load"] == L}
-            common = sorted(set(a) & set(b))
-            if not common:
-                continue
-            item = {"policy": p, "base": base, "load": L, "n": len(common)}
-            for k in PAIRED:
-                d = [a[s][k] - b[s][k] for s in common if ok(a[s][k]) and ok(b[s][k])]
-                if d:
-                    m, hw = ci(d)
-                    item[k] = {"mean": m, "hw": hw, "better": sum(x < 0 for x in d), "worse": sum(x > 0 for x in d)}
-            paired.append(item)
-    return rows, summary, paired, base
+                    m = read_run(f)
+                    if m:
+                        rows.append({"policy": p, "load": L, "seed": s, **m})
+    return rows
+
+
+def history():
+    """Every option set run from the UI before (results/ui_runs/<hash>/), newest first."""
+    out = []
+    if not OUT_BASE.exists():
+        return out
+    for d in OUT_BASE.iterdir():
+        runs = sorted((d / "runs").glob("*.json")) if (d / "runs").exists() else []
+        if not runs:
+            continue
+        try:
+            opts = json.loads((d / "options.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        rows = []
+        for f in runs:
+            p, _, rest = f.stem.partition("_s")
+            seed, _, rest = rest.partition("_L")
+            load, _, _ = rest.partition("_d")
+            m = read_run(f)
+            if m:
+                rows.append({"policy": p, "load": float(load), "seed": int(seed), **m})
+        out.append({"id": d.name, "opts": opts, "rows": rows, "mtime": max(f.stat().st_mtime for f in runs)})
+    return sorted(out, key=lambda x: -x["mtime"])
 
 
 def reader(job):
@@ -228,13 +215,13 @@ def start_job(req):
 
 
 def job_state(job):
-    rows, summary, paired, base = collect(job)
+    rows = collect(job)
     with LOCK:
         return {"id": job["id"], "status": job["status"], "log": job["log"][-60:], "done": len(rows),
                 "total": job["total"], "reused": job["reused"], "policies": job["policies"], "loads": job["loads"],
-                "seeds": job["seeds"], "opts": job["opts"], "base": base,
+                "seeds": job["seeds"], "opts": job["opts"],
                 "elapsed_s": round((job["ended"] or time.time()) - job["started"], 1),
-                "out": str(job["out"].relative_to(ROOT)), "rows": rows, "summary": summary, "paired": paired}
+                "out": str(job["out"].relative_to(ROOT)), "rows": rows}
 
 
 def stop_job(job):
@@ -286,6 +273,8 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/info":
             return self.send_json({"ok": True, "policies": POLICIES, "max_runs": MAX_RUNS, "est_s": EST_S,
                                    "running": next((j["id"] for j in JOBS.values() if j["status"] == "running"), None)})
+        if path == "/api/history":
+            return self.send_json({"sets": history()})
         if path.startswith("/api/job/"):
             job = JOBS.get(path.rsplit("/", 1)[-1])
             return self.send_json(job_state(job)) if job else self.send_json({"error": "없는 실험입니다"}, 404)

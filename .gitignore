@@ -5,6 +5,8 @@ __pycache__/
 *.egg-info/
 # never commit raw or record-level terminal data
 data/
+# UI data = summaries of virtual (regenerated) data only, meant to be shared with the UI
+!ui/data/
 private/
 *.parquet
 results/
