@@ -35,11 +35,20 @@
 
 1. 위 배지를 누르거나, 저장소 페이지에서 브랜치를 `v4`로 바꾸고 **Code → Codespaces → Create codespace on v4**.
 2. 처음 한 번은 설치와 테스트가 자동으로 돌아 2~4분 걸린다. 끝나면 터미널에 실행 안내가 뜬다(`.devcontainer/WELCOME.txt`).
-3. 실험: `python tools/run_experiment.py --policies P1 P4 --loads 0.9 --seeds 1-3 --out results/try`
-4. UI: `python -m http.server 8000 -d ui` → 뜨는 알림의 **Open in Browser** (또는 PORTS 탭 8000번).
-5. 다 쓰면 [github.com/codespaces](https://github.com/codespaces)에서 Stop/Delete. 개인 계정 무료 사용량은 월 120 core-hour(기본 2코어 기계로 60시간)이고, 만든 사람 계정에서 빠진다.
+3. `python tools/serve_ui.py` → 알림의 **Open in Browser**(또는 포트 탭 8000번) → **4 · 직접 실행** 탭에서 정책 · 부하 · seed를 고르고 실행.
+4. 다 쓰면 [github.com/codespaces](https://github.com/codespaces)에서 Stop/Delete. 개인 계정 무료 사용량은 월 120 core-hour(기본 2코어 기계로 60시간)이고, 만든 사람 계정에서 빠진다.
 
-비공개 저장소라 저장소에 초대된 사람만 열 수 있다.
+비공개 저장소라 저장소에 초대된 사람만 열 수 있다. 내 PC에서도 설치 후 `python tools/serve_ui.py`로 같은 화면이 열린다.
+
+## UI에서 실험 돌리기 (`tools/serve_ui.py`)
+
+- 표준 라이브러리 HTTP 서버가 `ui/`를 보여 주고, **4 · 직접 실행** 탭의 요청을 받아 `tools/run_experiment.py`를 자식 프로세스로 돌린다.
+- 고를 수 있는 것: 정책(P1~P4, P2L · P4L), 부하(0.75~1.2), seed 범위, 앞 구간(30/45/60/90분), 반출 리로케이션 비율 배수, 해측 물량 배수, 평균 모형.
+- 한 번에 최대 30회(정책 × 부하 × seed), 한 번에 실험 하나. 실행 중 중지 가능(끝난 실행까지 남음).
+- 결과: 정책별 평균(체류 · 상위 5% · QC 정지 · 해측 마감 초과 · 가동률 · 해측 YC 분담 비율), 기준 정책(P1, 없으면 맨 앞)과의 seed 짝 차이와 95% 구간, seed별 점 그림.
+- 실행 파일은 `results/ui_runs/<설정 해시>/`에 쌓이고(저장소에는 안 올라감), 같은 설정으로 이미 끝난 실행은 다시 돌리지 않는다.
+- 실행 시간 감: 부하 0.9에서 P1 · P3 약 3초, P2L · P4L 약 20초, P2 · P4 약 30~40초(부하 1.0은 1.5배). Codespaces 기본 기계는 더 느릴 수 있다.
+- Vercel 같은 정적 호스팅에서는 이 탭이 "서버로 열어야 실행됨" 안내만 보인다(실행 시간 제한 때문에 시뮬레이션을 못 돌림).
 
 ## 설치와 테스트
 

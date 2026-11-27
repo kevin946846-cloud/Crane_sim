@@ -520,6 +520,22 @@ body {
 .more-detail > summary::before { content: '▸ '; }
 .more-detail[open] > summary::before { content: '▾ '; }
 .more-detail > div + div { margin-top: 8px; }
+/* ---- 4 · 직접 실행 ---- */
+.run-form { display: grid; grid-template-columns: 110px 1fr; gap: 12px 14px; align-items: center; font-size: 12.5px; }
+.run-form .lab { font-weight: 700; color: var(--text-sub); font-size: 12px; }
+.run-form .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chk-pill { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; background: #fff; cursor: pointer; font-size: 12px; font-weight: 600; user-select: none; }
+.chk-pill input { margin: 0; accent-color: var(--text); }
+.chk-pill.on { border-color: var(--text); background: var(--surface-tint); }
+.run-input { font-family: inherit; font-size: 12.5px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: #fff; width: 70px; }
+.run-hint { font-size: 11.5px; color: var(--text-sub); }
+.run-btn { font-family: inherit; font-size: 13px; font-weight: 700; padding: 8px 18px; border-radius: 8px; border: 1px solid var(--text); background: var(--text); color: #fff; cursor: pointer; }
+.run-btn:disabled { opacity: .45; cursor: not-allowed; }
+.run-btn.ghost { background: #fff; color: var(--text); }
+.run-log { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 11.5px; background: #1E242B; color: #D9DEE3; border-radius: 8px; padding: 10px 12px; height: 210px; overflow-y: auto; white-space: pre-wrap; line-height: 1.55; }
+.run-bar { height: 8px; background: var(--surface-sub); border-radius: 4px; overflow: hidden; }
+.run-bar > div { height: 100%; background: var(--sea); width: 0; transition: width .4s; }
+.run-err { color: #B42318; font-weight: 600; font-size: 12.5px; }
 .footnote { margin-top: 12px; font-size: 11.5px; color: var(--text-muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 </style>
 </head>
@@ -577,6 +593,9 @@ body {
       </button>
       <button class="nav-tab" data-view="results">
         <svg width="15" height="15"><use href="#ic-chart"/></svg>3 · 실험 결과 (v4)
+      </button>
+      <button class="nav-tab" data-view="run">
+        <svg width="15" height="15"><use href="#ic-play"/></svg>4 · 직접 실행
       </button>
     </nav>
     <div class="header-badges">
@@ -935,6 +954,67 @@ body {
     </div>
   </section>
 
+
+  <!-- ================= VIEW 4: RUN EXPERIMENTS FROM THE UI (needs tools/serve_ui.py) ================= -->
+  <section id="view-run" class="view-panel">
+    <div style="margin-bottom:14px">
+      <h2 style="font-size:20px;font-weight:700;margin-bottom:4px">직접 실행: 정책 · 부하 · seed를 골라 시뮬레이션 돌리기</h2>
+      <p style="font-size:13px;color:var(--text-sub)">같은 seed(같은 하루)에서 정책만 바꿔 돌리고, 기준 정책(P1, 없으면 맨 앞 정책)과 짝지어 비교합니다. 모든 값은 가상 모수 <code class="mono">virtual_v1</code>로 만든 가상 데이터입니다.</p>
+    </div>
+    <div id="run-offline" class="note-box" style="display:none;margin-bottom:16px"></div>
+    <div class="grid-12" style="margin-bottom:16px">
+      <div class="col-7 card">
+        <div class="card-header"><div class="card-title"><svg width="15" height="15" style="color:var(--sea)"><use href="#ic-play"/></svg>실험 설정</div><span class="card-sub" id="run-count"></span></div>
+        <div class="run-form">
+          <span class="lab">정책</span><div class="row" id="run-pol"></div>
+          <span class="lab">부하</span><div class="row" id="run-load"></div>
+          <span class="lab">seed</span>
+          <div class="row"><input class="run-input" id="run-s0" type="number" min="1" max="1000" value="1"> ~ <input class="run-input" id="run-s1" type="number" min="1" max="1000" value="3">
+            <span class="run-hint">seed 하나 = 무작위로 뽑은 하루 하나 (본실험은 1~30)</span></div>
+          <span class="lab">앞 구간</span>
+          <div class="row"><select class="run-input" id="run-hor" style="width:auto"><option>30</option><option>45</option><option selected>60</option><option>90</option></select><span class="run-hint">분 · 롤링 정책(P2 · P4 · P2L · P4L)만 해당, 기준 60</span></div>
+          <span class="lab">반출 리로케이션</span>
+          <div class="row"><select class="run-input" id="run-gorh" style="width:auto"><option value="0.5">× 0.5</option><option value="1" selected>× 1 (기준)</option><option value="1.4">× 1.4</option><option value="2">× 2</option></select><span class="run-hint">리로케이션이 있는 반출의 비율 배수</span></div>
+          <span class="lab">해측 물량</span>
+          <div class="row"><select class="run-input" id="run-sea" style="width:auto"><option value="1" selected>× 1 (기준)</option><option value="1.25">× 1.25</option><option value="1.5">× 1.5</option></select><span class="run-hint">이 블록의 양하 · 적하 물량 배수 (해측 피크)</span></div>
+          <span class="lab">평균 모형</span>
+          <div class="row"><label class="chk-pill" id="run-mean-l"><input type="checkbox" id="run-mean">작업시간 · AGV 도착 · 게이트 주행을 평균값으로 고정</label></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;margin-top:16px;flex-wrap:wrap">
+          <button class="run-btn" id="run-start" onclick="runStart()">실행</button>
+          <button class="run-btn ghost" id="run-stop" onclick="runStop()" disabled>중지</button>
+          <span class="run-hint" id="run-est"></span>
+          <span class="run-err" id="run-msg"></span>
+        </div>
+      </div>
+      <div class="col-5 card">
+        <div class="card-header"><div class="card-title">진행 상황</div><span class="card-sub mono" id="run-prog-tag">대기 중</span></div>
+        <div class="run-bar" style="margin-bottom:10px"><div id="run-bar"></div></div>
+        <div class="run-log" id="run-log">실행을 누르면 한 실행이 끝날 때마다 한 줄씩 나옵니다.
+P1 · P3은 실행당 몇 초, P2 · P4는 수십 초~몇 분 걸립니다.</div>
+      </div>
+    </div>
+    <div id="run-results" style="display:none">
+      <div class="grid-12" style="margin-bottom:16px">
+        <div class="col-12 card">
+          <div class="card-header"><div><div class="card-title">정책별 평균</div><div class="card-sub" id="run-sum-sub"></div></div></div>
+          <div style="overflow-x:auto"><table class="data-table" id="run-sum"></table></div>
+        </div>
+      </div>
+      <div class="grid-12" style="margin-bottom:16px">
+        <div class="col-6 card">
+          <div class="card-header"><div><div class="card-title">기준 정책과 짝 비교</div><div class="card-sub" id="run-pair-sub"></div></div></div>
+          <div style="overflow-x:auto"><table class="data-table" id="run-pair"></table></div>
+        </div>
+        <div class="col-6 card">
+          <div class="card-header"><div><div class="card-title">seed별 평균 트럭 체류</div><div class="card-sub">한 줄 = seed 하나 · 점 = 정책 · 같은 줄끼리 비교</div></div><div class="legend-row" id="run-legend"></div></div>
+          <div id="run-dots"></div>
+        </div>
+      </div>
+      <div class="footnote"><span>± = 95% 신뢰구간 반폭(t 분포, seed 짝 차이). seed가 적으면 구간이 넓습니다. 본실험은 seed 30개.</span><span id="run-out"></span></div>
+    </div>
+  </section>
+
 </main>
 
 <!-- Detail Modal -->
@@ -1042,6 +1122,7 @@ function switchView(v) {
   if (v === 'compare') renderCompare();
   if (v === 'results') renderResults();
   if (v === 'inputs') renderInputs();
+  if (v === 'run') renderRun();
 }
 
 function updatePolicyButtons() {
@@ -1908,6 +1989,134 @@ function renderInputs() {
     return xs2.reduce((a, x, i) => a + (x - mx) * (ys2[i] - my), 0) / xs2.reduce((a, x) => a + (x - mx) ** 2, 0); };
   el.innerHTML = s + `</svg><div class="card-sub" style="margin-top:6px">점을 누르면 그 seed로 바뀝니다. 육측 작업량과 체류의 순위 상관 P1 ρ = ${rho1.toFixed(2)}, P4 ρ = ${rho4.toFixed(2)} · 작업량 1시간당 체류 증가 P1 ${slope('P1').toFixed(1)}분, P4 ${slope('P4').toFixed(1)}분. 작업량 합계만으로는 체류가 다 설명되지 않습니다(몰리는 시간대 · 리로케이션 순서 영향).</div>`;
 }
+
+
+// ================= VIEW 4: RUN EXPERIMENTS (talks to tools/serve_ui.py) =================
+const RUN = { api: null, job: null, timer: null, pols: ['P1', 'P4'], loads: [0.9], est: {}, max: 30 };
+const RUN_POLS = [['P1', 'P1 현행'], ['P2', 'P2'], ['P3', 'P3'], ['P4', 'P4 제안'], ['P2L', 'P2L (분담 없음)'], ['P4L', 'P4L (분담 없음)']];
+const RUN_LOADS = [0.75, 0.9, 1.0, 1.1, 1.2];
+const RUN_COL = { P1: '#64748B', P2: '#0284C7', P3: '#D97706', P4: '#1B6CA8', P2L: '#94A3B8', P4L: '#7C93B5' };
+const fmt = (v, d = 1) => (v === null || v === undefined || Number.isNaN(v)) ? '–' : Number(v).toFixed(d);
+
+async function runProbe() {
+  if (RUN.api !== null) return RUN.api;
+  if (location.protocol === 'file:') { RUN.api = false; return false; }
+  try {
+    const r = await fetch('api/info', { cache: 'no-store' });
+    const j = await r.json();
+    RUN.api = !!j.ok; RUN.est = j.est_s || {}; RUN.max = j.max_runs || 30;
+    if (j.running) { RUN.job = j.running; runPoll(); }
+  } catch (e) { RUN.api = false; }
+  return RUN.api;
+}
+
+function runSeeds() {
+  const a = parseInt(document.getElementById('run-s0').value, 10), b = parseInt(document.getElementById('run-s1').value, 10);
+  if (!(a >= 1) || !(b >= a)) return [];
+  const out = []; for (let s = a; s <= Math.min(b, a + 999); s++) out.push(s); return out;
+}
+
+function runUpdateCount() {
+  const ns = runSeeds().length, n = RUN.pols.length * RUN.loads.length * ns;
+  document.getElementById('run-count').textContent = `정책 ${RUN.pols.length} × 부하 ${RUN.loads.length} × seed ${ns} = ${n}회 (상한 ${RUN.max}회)`;
+  let est = 0;
+  RUN.pols.forEach(p => RUN.loads.forEach(L => { est += ns * (RUN.est[p] || 30) * (L >= 1 ? 1.5 : L < 0.8 ? 0.5 : 1); }));
+  const over = n > RUN.max, busy = RUN.job && RUN.jobStatus === 'running';
+  document.getElementById('run-est').textContent = n ? `예상 ${est < 90 ? Math.round(est) + '초' : Math.round(est / 60) + '분'} 안팎 (컴퓨터 성능에 따라 다름)` : '';
+  document.getElementById('run-msg').textContent = over ? `상한 ${RUN.max}회를 넘습니다. 정책 · 부하 · seed를 줄이세요` : (!n ? '정책 · 부하 · seed를 고르세요' : '');
+  document.getElementById('run-start').disabled = !RUN.api || over || !n || busy;
+}
+
+function renderRun() {
+  const pol = document.getElementById('run-pol');
+  if (!pol.dataset.ready) {
+    pol.innerHTML = RUN_POLS.map(([p, lab]) => `<label class="chk-pill" id="rp-${p}"><input type="checkbox" value="${p}" ${RUN.pols.includes(p) ? 'checked' : ''} onchange="runTogglePol('${p}', this.checked)"><span class="swatch" style="background:${RUN_COL[p]};border-radius:50%"></span>${lab}</label>`).join('');
+    document.getElementById('run-load').innerHTML = RUN_LOADS.map(L => `<label class="chk-pill" id="rl-${L}"><input type="checkbox" ${RUN.loads.includes(L) ? 'checked' : ''} onchange="runToggleLoad(${L}, this.checked)">${L.toFixed(2).replace(/0$/, '')}${L === 0.9 ? ' (기준)' : ''}</label>`).join('');
+    ['run-s0', 'run-s1'].forEach(id => document.getElementById(id).addEventListener('input', runUpdateCount));
+    document.getElementById('run-mean').addEventListener('change', e => document.getElementById('run-mean-l').classList.toggle('on', e.target.checked));
+    pol.dataset.ready = '1';
+  }
+  RUN_POLS.forEach(([p]) => document.getElementById('rp-' + p).classList.toggle('on', RUN.pols.includes(p)));
+  RUN_LOADS.forEach(L => document.getElementById('rl-' + L).classList.toggle('on', RUN.loads.includes(L)));
+  runProbe().then(ok => {
+    const off = document.getElementById('run-offline');
+    if (!ok) {
+      off.style.display = 'block';
+      off.innerHTML = '이 탭은 시뮬레이터 서버로 열었을 때만 실행됩니다. 저장소 루트에서 <code class="mono">python tools/serve_ui.py</code>를 실행하고 <code class="mono">http://localhost:8000</code>으로 여세요 (Codespaces에서는 알림의 <b>Open in Browser</b>). 지금은 파일로 열었거나 정적 호스팅이라 설정만 볼 수 있습니다.';
+    } else off.style.display = 'none';
+    runUpdateCount();
+  });
+}
+function runTogglePol(p, on) { RUN.pols = RUN_POLS.map(x => x[0]).filter(x => x === p ? on : RUN.pols.includes(x)); renderRun(); }
+function runToggleLoad(L, on) { RUN.loads = RUN_LOADS.filter(x => x === L ? on : RUN.loads.includes(x)); renderRun(); }
+
+async function runStart() {
+  const body = { policies: RUN.pols, loads: RUN.loads, seeds: `${document.getElementById('run-s0').value}-${document.getElementById('run-s1').value}`,
+    horizon: +document.getElementById('run-hor').value, go_rh_scale: +document.getElementById('run-gorh').value,
+    sea_scale: +document.getElementById('run-sea').value, mean_model: document.getElementById('run-mean').checked };
+  document.getElementById('run-msg').textContent = '';
+  try {
+    const r = await fetch('api/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json();
+    if (!r.ok) { document.getElementById('run-msg').textContent = j.error || '시작하지 못했습니다'; return; }
+    RUN.job = j.id; RUN.jobStatus = 'running';
+    document.getElementById('run-log').textContent = '';
+    runUpdateCount(); runPoll();
+  } catch (e) { document.getElementById('run-msg').textContent = '서버에 연결하지 못했습니다 (serve_ui.py가 켜져 있는지 확인)'; }
+}
+async function runStop() { if (RUN.job) await fetch(`api/job/${RUN.job}/stop`, { method: 'POST' }); }
+
+async function runPoll() {
+  clearTimeout(RUN.timer);
+  if (!RUN.job) return;
+  let st;
+  try { st = await (await fetch(`api/job/${RUN.job}`, { cache: 'no-store' })).json(); } catch (e) { RUN.timer = setTimeout(runPoll, 3000); return; }
+  RUN.jobStatus = st.status;
+  const lab = { running: '실행 중', done: '끝남', stopped: '중지됨', error: '오류' }[st.status] || st.status;
+  document.getElementById('run-prog-tag').textContent = `${lab} · ${st.done}/${st.total}회 · ${Math.round(st.elapsed_s)}초`;
+  document.getElementById('run-bar').style.width = (100 * st.done / Math.max(1, st.total)).toFixed(1) + '%';
+  const log = document.getElementById('run-log'); log.textContent = st.log.join('\n'); log.scrollTop = log.scrollHeight;
+  document.getElementById('run-stop').disabled = st.status !== 'running';
+  runUpdateCount();
+  if (st.rows.length) runShow(st);
+  if (st.status === 'running') RUN.timer = setTimeout(runPoll, 1500);
+}
+
+function runShow(st) {
+  document.getElementById('run-results').style.display = 'block';
+  const o = st.opts, cond = [`앞 구간 ${o.horizon}분`, `반출 리로케이션 ×${o.go_rh_scale}`, `해측 물량 ×${o.sea_scale}`, o.mean_model ? '평균 모형' : '변동 모형'].join(' · ');
+  document.getElementById('run-sum-sub').textContent = `seed ${st.seeds[0]}~${st.seeds[st.seeds.length - 1]} · ${cond} · 끝난 실행 ${st.done}회 기준`;
+  document.getElementById('run-out').textContent = `결과 파일: ${st.out}/runs`;
+  const L1 = st.loads.length > 1;
+  document.getElementById('run-sum').innerHTML = `<thead><tr>${L1 ? '<th>부하</th>' : ''}<th>정책</th><th class="r">seed</th><th class="r">평균 체류 (분)</th><th class="r">상위 5% 체류</th><th class="r">QC 정지 (분/48h)</th><th class="r">해측 마감 초과</th><th class="r">육측 가동률</th><th class="r">해측 YC 반출 리로케이션</th><th class="r">실행당 초</th></tr></thead><tbody>` +
+    st.summary.map(r => `<tr class="${r.policy === st.base ? '' : (r.policy === 'P4' ? 'highlight' : '')}">${L1 ? `<td class="mono">${r.load}</td>` : ''}<td><span class="swatch" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${RUN_COL[r.policy]};margin-right:6px"></span>${r.policy}</td><td class="r mono">${r.n}</td><td class="r mono">${fmt(r.dwell_mean_min)}</td><td class="r mono">${fmt(r.dwell_p95_min, 0)}</td><td class="r mono">${fmt(r.qc_stop_min, 0)}</td><td class="r mono">${fmt(r.sea_late_n, 1)}</td><td class="r mono">${fmt(100 * r.util_land, 0)}%</td><td class="r mono">${r.rh_n ? fmt(100 * r.rh_by_sea / r.rh_n, 0) + '%' : '–'}</td><td class="r mono">${fmt(r.run_s, 1)}</td></tr>`).join('') + '</tbody>';
+  document.getElementById('run-pair-sub').textContent = `기준 = ${st.base} · 음수면 기준보다 줄었다는 뜻 · 괄호 = 줄어든 seed 수 / 짝 수`;
+  const cell = (x, d = 1) => x ? `${x.mean > 0 ? '+' : ''}${fmt(x.mean, d)}${x.hw !== null ? ` <span style="color:var(--text-sub)">± ${fmt(x.hw, d)}</span>` : ''}` : '–';
+  const sig = x => x && x.hw !== null && Math.abs(x.mean) > x.hw;
+  document.getElementById('run-pair').innerHTML = st.paired.length ? `<thead><tr>${L1 ? '<th>부하</th>' : ''}<th>비교</th><th class="r">체류 차이 (분)</th><th class="r">QC 정지 차이 (분)</th><th class="r">마감 초과 차이</th></tr></thead><tbody>` +
+    st.paired.map(r => { const d = r.dwell_mean_min || {}; return `<tr>${L1 ? `<td class="mono">${r.load}</td>` : ''}<td>${r.policy} − ${r.base}</td><td class="r mono" style="${sig(r.dwell_mean_min) ? 'font-weight:700' : ''}">${cell(r.dwell_mean_min)} <span style="color:var(--text-sub)">(${d.better ?? 0}/${r.n})</span></td><td class="r mono" style="${sig(r.qc_stop_min) ? 'font-weight:700' : ''}">${cell(r.qc_stop_min, 0)}</td><td class="r mono">${cell(r.sea_late_n, 1)}</td></tr>`; }).join('') + '</tbody>'
+    : '<tbody><tr><td style="color:var(--text-sub)">정책을 두 개 이상 고르고, 같은 seed가 끝나면 나옵니다.</td></tr></tbody>';
+  // dot plot: one row per (load, seed)
+  const pols = st.policies, keys = [];
+  st.loads.forEach(L => st.seeds.forEach(s => { if (st.rows.some(r => r.load === L && r.seed === s)) keys.push([L, s]); }));
+  document.getElementById('run-legend').innerHTML = pols.map(p => `<span class="legend-item"><span class="swatch" style="background:${RUN_COL[p]};border-radius:50%"></span>${p}</span>`).join('');
+  const W = 560, rowH = 18, top = 8, bot = 34, l = 86, rr = 16, H = top + bot + rowH * keys.length;
+  const vals = st.rows.map(r => r.dwell_mean_min).filter(v => v !== null);
+  const xmax = Math.max(50, Math.ceil(Math.max(...vals) / 50) * 50), X = v => l + v / xmax * (W - l - rr);
+  let g = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">`;
+  for (let v = 0; v <= xmax; v += xmax > 200 ? 100 : 50) g += `<line x1="${X(v)}" y1="${top}" x2="${X(v)}" y2="${H - bot}" stroke="#E4E6E1"/><text x="${X(v)}" y="${H - bot + 14}" text-anchor="middle" font-size="10" fill="#5B6470" class="mono">${v}</text>`;
+  g += `<text x="${(l + W - rr) / 2}" y="${H - 6}" text-anchor="middle" font-size="11" fill="#5B6470">평균 트럭 체류 (분)</text>`;
+  keys.forEach(([L, s], i) => {
+    const y = top + rowH * (i + 0.5), rs = st.rows.filter(r => r.load === L && r.seed === s && r.dwell_mean_min !== null);
+    g += `<text x="${l - 8}" y="${y + 3.5}" text-anchor="end" font-size="10.5" fill="#5B6470" class="mono">${L1 ? `L${L} · ` : ''}seed ${s}</text>`;
+    if (rs.length > 1) { const xs = rs.map(r => X(r.dwell_mean_min)); g += `<line x1="${Math.min(...xs)}" y1="${y}" x2="${Math.max(...xs)}" y2="${y}" stroke="#CBD3DE" stroke-width="1.6"/>`; }
+    rs.forEach(r => g += `<circle cx="${X(r.dwell_mean_min)}" cy="${y}" r="4.6" fill="${RUN_COL[r.policy]}" stroke="#fff" stroke-width="1"><title>${r.policy} · seed ${s} · 부하 ${L} · 체류 ${fmt(r.dwell_mean_min)}분 · QC 정지 ${fmt(r.qc_stop_min, 0)}분</title></circle>`);
+  });
+  document.getElementById('run-dots').innerHTML = g + '</svg>';
+}
+
+// served by tools/serve_ui.py -> open the run tab first
+runProbe().then(ok => { if (ok) switchView('run'); });
 
 updatePolicyButtons();
 renderLive();
