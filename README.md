@@ -29,6 +29,18 @@
 - 크레인 1 = 해측 YC, 크레인 2 = 육측 YC. 서로 지나칠 수 없고 중심 간격 ≥ δ = 3(사이에 빈 베이 2칸)
 - 작업 1개 = 컨테이너 1개 이동(양하 DS, 적하 LD, 반입 GI, 반출 GO, 리로케이션 R)
 
+## 설치 없이 실행 (GitHub Codespaces)
+
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/kevin946846-cloud/Crane_sim/tree/v4?quickstart=1)
+
+1. 위 배지를 누르거나, 저장소 페이지에서 브랜치를 `v4`로 바꾸고 **Code → Codespaces → Create codespace on v4**.
+2. 처음 한 번은 설치와 테스트가 자동으로 돌아 2~4분 걸린다. 끝나면 터미널에 실행 안내가 뜬다(`.devcontainer/WELCOME.txt`).
+3. 실험: `python tools/run_experiment.py --policies P1 P4 --loads 0.9 --seeds 1-3 --out results/try`
+4. UI: `python -m http.server 8000 -d ui` → 뜨는 알림의 **Open in Browser** (또는 PORTS 탭 8000번).
+5. 다 쓰면 [github.com/codespaces](https://github.com/codespaces)에서 Stop/Delete. 개인 계정 무료 사용량은 월 120 core-hour(기본 2코어 기계로 60시간)이고, 만든 사람 계정에서 빠진다.
+
+비공개 저장소라 저장소에 초대된 사람만 열 수 있다.
+
 ## 설치와 테스트
 
 ```bash

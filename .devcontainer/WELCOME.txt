@@ -1,0 +1,10 @@
+
+==== Crane_sim: 바로 실행해 보기 ====
+  P1·P4, 부하 0.9, seed 1~3 (P4는 seed당 수십 초~몇 분):
+    python tools/run_experiment.py --policies P1 P4 --loads 0.9 --seeds 1-3 --out results/try
+
+  UI 보기 (오른쪽 아래 'Open in Browser' 또는 PORTS 탭 8000번):
+    python -m http.server 8000 -d ui
+
+  다 쓰면 github.com/codespaces 에서 Stop 또는 Delete (무료 사용량 절약)
+=====================================
