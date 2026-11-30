@@ -56,6 +56,16 @@ class Background:
         return None
 
 
+def first_free_sea(sim, tk):
+    """v5: a seaside box under another seaside box that has to go first (stacked above it): that one first.
+    The seaside order can change while the run goes (QC feedback), the stack cannot."""
+    for q in tk.preds:
+        qt = sim.tasks[q]
+        if qt.kind in ("DS", "LD") and qt.dispatch is None:
+            return first_free_sea(sim, qt)
+    return tk
+
+
 class SeaFixedOrder:
     """Seaside crane: fixed order, just in time; background work in the gaps."""
 
@@ -71,7 +81,10 @@ class SeaFixedOrder:
         order = sim.sea_order
         while self.ptr < len(order) and sim.tasks[order[self.ptr]].dispatch is not None:
             self.ptr += 1
-        return sim.tasks[order[self.ptr]] if self.ptr < len(order) else None
+        if self.ptr >= len(order):
+            return None
+        tk = sim.tasks[order[self.ptr]]
+        return first_free_sea(sim, tk) if getattr(sim, "yard", None) is not None else tk
 
     @staticmethod
     def rh_need(sim, tk):
@@ -145,6 +158,15 @@ class FifoTrucks:
         for tid in sim.remaining(tr):
             if sim.preds_done(sim.tasks[tid]):
                 return tid
+        if getattr(sim, "yard", None) is not None:
+            # v5: the head truck may wait for a box of a later truck on top of its own: serve the next
+            # arrived truck that can be served (first come, first served among those)
+            for tr2 in sim.trucks_by_arrival[self.ptr:]:
+                if tr2.arrival > sim.t + 1e-9:
+                    break
+                for tid in sim.remaining(tr2):
+                    if sim.preds_done(sim.tasks[tid]):
+                        return tid
         return None
 
 

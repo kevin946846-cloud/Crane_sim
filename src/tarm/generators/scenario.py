@@ -89,6 +89,7 @@ class Scenario:
     measure_s: float = 0.0           # statistics window = [warmup_s, warmup_s + measure_s)
     bg_tasks: list = field(default_factory=list)   # background crane work (independent of load and policy)
     qc_link: dict = field(default_factory=dict)    # QC feedback constants: travel_ld_s, ds_buffer_s
+    yard: dict = field(default_factory=dict)       # v5: initial block stacks and yard settings ({} = v4 model)
 
     def summary(self) -> dict:
         jobs = [j for t in self.trucks for j in t.jobs]
@@ -293,7 +294,7 @@ def _travel(rng, spec):
 
 
 def _trucks(rng: np.random.Generator, P: dict, horizon: float, load: float, start_dow: int, start_hour: int,
-            mean_travel_only: bool = False) -> list[Truck]:
+            mean_travel_only: bool = False, collect: list | None = None) -> list[Truck]:
     TR, R = P["trucks"], P["rehandle"]
     hour = {int(k): v for k, v in TR["hour_share"].items()}
     dow = {int(k): v for k, v in TR["dow_share"].items()}
@@ -326,10 +327,18 @@ def _trucks(rng: np.random.Generator, P: dict, horizon: float, load: float, star
                             to = int(np.clip(bay + int(pick(rng, R["go_shift_share"])), 1, SLOTS))
                             reh.append((bay, to))
                     jobs.append((kind, bay, reh))
+            entries = []
+            if collect is not None:                  # v5: every export box drawn at the highest load
+                for i, (kind, bay, _r) in enumerate(jobs):
+                    if kind == "GO":
+                        entries.append({"bay": bay, "job": None, "i": i})
+                collect.extend(entries)
             if u >= load / L_MAX or gate >= horizon:
                 continue
             n += 1
             tid = f"T{n:05d}"
+            for e in entries:
+                e["job"] = f"{tid}-{e['i'] + 1}"
             trucks.append(Truck(tid, gate, travel, gate + travel, gate + mean_travel,
                                 [TruckJob(f"{tid}-{i + 1}", kind, bay, reh) for i, (kind, bay, reh) in enumerate(jobs)]))
     return trucks
@@ -372,13 +381,72 @@ def _background(rng: np.random.Generator, P: dict, horizon: float, start_hour: i
     return out
 
 
+# ---------------------------------------------------------------- v5: block stacks -------------------------------
+YARD_DEFAULTS = {"rows": 10, "tiers": 6, "fill": 0.47, "ld_good": 0.92, "ld_know_h": 4.0, "reach": 10,
+                 "row_alpha": 0.5}
+
+
+def _yard_init(rng: np.random.Generator, sea: list, go_all: list, horizon: float, cfg: dict) -> dict:
+    """v5 (2026-12-01): initial stacks of the block, the same at every load and for every policy.
+
+    Every bay holds round(fill x rows x tiers) boxes (more if its outbound boxes need it). Outbound boxes are
+    the loading boxes of the run and the export boxes of every truck drawn at the highest load (those of
+    trucks thinned out at a lower load stay as ordinary boxes); the rest are boxes that do not leave during
+    the run. Boxes go to random stacks of their bay (row weights Dirichlet(``row_alpha``) when > 0, so some
+    stacks are fuller than others). Inside a stack, export boxes and ordinary boxes are in
+    random order (the terminal does not know when a truck will come); a loading box sits above them with
+    probability ``ld_good`` (export boxes are stacked for the vessel), earlier loads higher, else at random."""
+    rows, tiers = int(cfg["rows"]), int(cfg["tiers"])
+    cap = rows * tiers
+    by_bay: dict = {b: [] for b in range(1, SLOTS + 1)}
+    for t in sea:
+        if t.kind == "LD":
+            by_bay[int(t.bay)].append({"id": t.id, "kind": "LD", "job": t.id, "a": float(t.a)})
+    for k, e in enumerate(go_all):
+        jid = e["job"]
+        by_bay[int(e["bay"])].append({"id": jid if jid else f"G{k:05d}", "kind": "GO" if jid else "FILL",
+                                      "job": jid, "a": None})
+    stacks: dict = {}
+    n_fill = 0
+    for b in range(1, SLOTS + 1):
+        boxes = by_bay[b]
+        if len(boxes) > cap - rows:
+            raise ValueError(f"bay {b}: {len(boxes)} outbound boxes do not fit")
+        total = min(cap - rows, max(len(boxes), int(round(cfg["fill"] * cap))))
+        for _ in range(total - len(boxes)):
+            n_fill += 1
+            boxes.append({"id": f"F{n_fill:05d}", "kind": "FILL", "job": None, "a": None})
+        order = rng.permutation(len(boxes))
+        h = [0] * rows
+        cols: list = [[] for _ in range(rows)]
+        alpha = float(cfg.get("row_alpha", 0.0))
+        wrow = rng.dirichlet([alpha] * rows) if alpha > 0 else np.ones(rows) / rows   # uneven stack heights
+        for k in order:
+            free = [r for r in range(rows) if h[r] < tiers]
+            w = np.array([wrow[r] for r in free]) + 1e-12
+            r = int(free[int(rng.choice(len(free), p=w / w.sum()))])
+            h[r] += 1
+            bx = boxes[int(k)]
+            if bx["kind"] == "LD" and rng.random() < cfg["ld_good"]:
+                key = 2.0 - bx["a"] / max(horizon, 1.0)          # above the rest, earlier loads higher
+            else:
+                key = float(rng.random())
+            cols[r].append((key, bx))
+        for r in range(rows):
+            stacks[f"{b},{r}"] = [[bx["id"], bx["kind"], bx["job"]] for _, bx in sorted(cols[r], key=lambda x: x[0])]
+    out = dict(cfg)
+    out["stacks"] = stacks
+    return out
+
+
 # ---------------------------------------------------------------- public ---------------------------------------
 def generate(seed: int, load: float = BASE_LOAD, params: dict | None = None, warmup_h: float = 4.0,
              measure_h: float = 48.0, tail_h: float = 2.0, start_dow: int = 0, start_hour: int = 0,
              background: bool = True, bg_due_min: float | None = None, ld_rh_scale: float = 1.0,
              ds_buffer_lifts: float | None = None, info_lead_min: float | None = None,
              info_err_frac: float = 0.2, mean_model: bool = False, sea_scale: float = 1.0,
-             go_rh_scale: float = 1.0, fix_agv: bool = False, fix_travel: bool = False) -> Scenario:
+             go_rh_scale: float = 1.0, fix_agv: bool = False, fix_travel: bool = False,
+             yard: bool | dict = False) -> Scenario:
     """Draw one scenario. ``load`` scales the truck arrival rate (1.0 = parameter file level, max 1.5;
     default 0.9 = today's terminal level, see tarm.config).
     ``background``: include the other crane work (housekeeping etc.); it does not depend on ``load``.
@@ -397,14 +465,17 @@ def generate(seed: int, load: float = BASE_LOAD, params: dict | None = None, war
     ``sea_scale`` (2026-11-19): this block's share of every call x sea_scale (> 1 adds lifts, same calls).
     ``go_rh_scale`` (2026-11-19): share of export boxes with relocations x go_rh_scale (arrivals unchanged).
     ``fix_agv`` / ``fix_travel`` (2026-11-19): one part of the mean model at a time (AGV arrivals as planned /
-      gate-to-block travel at its mean); ``mean_model`` = both, plus ``sigma=0`` in the simulator."""
+      gate-to-block travel at its mean); ``mean_model`` = both, plus ``sigma=0`` in the simulator.
+    ``yard`` (v5, 2026-12-01): track the block's stacks. Rehandles are then not drawn: the simulator finds them
+      from the boxes on top at the time (see tarm.sim.yard). True = defaults (YARD_DEFAULTS), or a dict of
+      overrides. Own random stream; every other input is the same as without it."""
     if not 0 < load <= L_MAX:
         raise ValueError(f"load must be in (0, {L_MAX}]")
     P = params or load_params()
     horizon = (warmup_h + measure_h + tail_h) * 3600
     # independent streams (children of one seed sequence; adding a child leaves the others unchanged)
-    sea_rng, truck_rng, bg_rng, qc_rng, ldrh_rng, info_rng, seax_rng, gorh_rng = (
-        np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(8))
+    sea_rng, truck_rng, bg_rng, qc_rng, ldrh_rng, info_rng, seax_rng, gorh_rng, yard_rng = (
+        np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(9))
     if ds_buffer_lifts is not None:
         P = copy.deepcopy(P)
         P["qc"]["ds_buffer_lifts"] = float(ds_buffer_lifts)
@@ -413,10 +484,24 @@ def generate(seed: int, load: float = BASE_LOAD, params: dict | None = None, war
     sea = _scale_sea(seax_rng, P, sea, sea_scale, horizon, agv_noise=agv_noise)
     qc_link = _assign_qcs(qc_rng, P, sea)
     _ld_rehandles(ldrh_rng, P, sea, ld_rh_scale)
-    trucks = _trucks(truck_rng, P, horizon, load, start_dow, start_hour, mean_travel_only=mean_model or fix_travel)
+    go_all: list | None = [] if yard else None
+    trucks = _trucks(truck_rng, P, horizon, load, start_dow, start_hour, mean_travel_only=mean_model or fix_travel,
+                     collect=go_all)
     _scale_go_rehandles(gorh_rng, P, trucks, go_rh_scale)
     if info_lead_min is not None:
         _booking_info(seed, trucks, float(info_lead_min), float(info_err_frac))
     bg = _background(bg_rng, P, horizon, start_hour, bg_due_min) if background else []
+    yd = {}
+    if yard:
+        cfg = dict(YARD_DEFAULTS)
+        if isinstance(yard, dict):
+            cfg.update(yard)
+        for t in sea:
+            t.rehandles = []
+        for tr in trucks:
+            for j in tr.jobs:
+                j.rehandles = []
+        yd = _yard_init(yard_rng, sea, go_all, horizon, cfg)
     return Scenario(seed, load, horizon, warmup_h * 3600, start_dow, start_hour, sea, trucks,
-                    crane_start={"1": 2.0, "2": 39.0}, measure_s=measure_h * 3600, bg_tasks=bg, qc_link=qc_link)
+                    crane_start={"1": 2.0, "2": 39.0}, measure_s=measure_h * 3600, bg_tasks=bg, qc_link=qc_link,
+                    yard=yd)

@@ -33,6 +33,7 @@ class SimTask:
     qc_time: float | None = None               # sea tasks: when the QC handles the box (DS done / LD needed)
     sea_id: str | None = None                  # rehandles on top of a loading box: that LD task
     rehandles: list = field(default_factory=list)   # LD: its rehandle ids, top first
+    box: str | None = None                     # v5: the tracked box it moves (GO, LD, R)
     # filled by the simulator
     dispatch: float | None = None
     pick_start: float | None = None

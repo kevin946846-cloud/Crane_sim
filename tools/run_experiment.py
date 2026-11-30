@@ -70,6 +70,8 @@ def main():
                     help="mean model: handling times, AGV arrivals and gate travel at their means (arrivals stay random)")
     ap.add_argument("--fix", nargs="+", choices=("handling", "agv", "travel"), default=None,
                     help="part of the mean model: fix only these sources at their means (all three = --mean-model)")
+    ap.add_argument("--yard", action="store_true",
+                    help="v5: track the block's stacks; rehandles found at run time instead of drawn")
     a = ap.parse_args()
     fix = set(a.fix or ())
     out = Path(a.out)
@@ -92,14 +94,15 @@ def main():
                            + ("_mean" if a.mean_model else "")
                            + (("_fix-" + "-".join(sorted(fix))) if fix else "")
                            + (f"_sea{a.sea_scale:g}" if a.sea_scale != 1.0 else "")
-                           + (f"_gorh{a.go_rh_scale:g}" if a.go_rh_scale != 1.0 else ""))
+                           + (f"_gorh{a.go_rh_scale:g}" if a.go_rh_scale != 1.0 else "")
+                           + ("_yard" if a.yard else ""))
                     if (out / "runs" / f"{key}.json").exists():
                         continue
                     sc = sc or generate(s, load, bg_due_min=due, ld_rh_scale=a.ld_rh_scale,
                                         ds_buffer_lifts=a.ds_buffer, info_lead_min=a.info_lead,
                                         info_err_frac=a.info_err, mean_model=a.mean_model,
                                         sea_scale=a.sea_scale, go_rh_scale=a.go_rh_scale,
-                                        fix_agv="agv" in fix, fix_travel="travel" in fix)
+                                        fix_agv="agv" in fix, fix_travel="travel" in fix, yard=a.yard)
                     t0 = time.time()
                     kw = {}
                     if name in ("P2", "P4", "P2L", "P4L"):
@@ -123,7 +126,14 @@ def main():
                              horizon_min=a.horizon if a.horizon is not None else 60.0,
                              max_tasks=a.max_tasks if a.max_tasks is not None else 40,
                              info_lead=a.info_lead, info_err=a.info_err if a.info_lead is not None else None,
-                             model=config.MODEL_VERSION, run_s=round(time.time() - t0, 2))
+                             model=config.MODEL_VERSION, run_s=round(time.time() - t0, 2), yard=a.yard)
+                    if sim.yard is not None:
+                        ys = sim.yard.stats()
+                        m["yard"] = ys
+                        f.update(yard_go_rh_mean=ys["go_mean"], yard_go_rh0=ys["go_share"].get("0", 0.0),
+                                 yard_ld_rh_mean=ys["ld_mean"], yard_ld_rh0=ys["ld_share"].get("0", 0.0),
+                                 yard_n_wait=ys["n_wait"], yard_n_relocated_out=ys["n_relocated_out"],
+                                 yard_n_redirect=ys["n_redirect"], yard_fill_end=ys["fill_end"])
                     tr = truck_rows(sim)
                     tr.insert(0, "key", key)
                     tr.to_csv(out / "trucks" / f"{key}.csv.gz", index=False)

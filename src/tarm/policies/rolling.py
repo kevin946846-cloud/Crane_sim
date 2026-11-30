@@ -141,6 +141,22 @@ class Rolling(Policy):
                     break
         # seaside tasks in the horizon, in layer-1 order
         sea = [i for i in sim.sea_order if T[i].dispatch is None and T[i].a <= t0 + self.horizon_s]
+        if getattr(sim, "yard", None) is not None:
+            # v5: a seaside box stacked above another one goes first, even if the seaside order (shifted by
+            # QC feedback) says otherwise; it is pulled into the plan if it lies beyond the horizon
+            seen, order = set(), []
+
+            def visit(i):
+                if i in seen:
+                    return
+                seen.add(i)
+                for q in T[i].preds:
+                    if T[q].kind in ("DS", "LD") and T[q].dispatch is None:
+                        visit(q)
+                order.append(i)
+            for i in sea:
+                visit(i)
+            sea = order
         prev = None
         n_ldrh = 0
         for i in sea:
@@ -148,7 +164,7 @@ class Rolling(Policy):
             # rehandles on top of a loading box: either crane (sea_help) or the seaside crane alone, before the LD
             for r in tk.rehandles:
                 rt = T[r]
-                if rt.dispatch is not None:
+                if rt.dispatch is not None or r in ids:      # v5: a rehandle may be shared by two boxes
                     continue
                 cr = (SEA, LAND) if self.sea_help else (SEA,)
                 pv = pinned.get(r)
@@ -182,6 +198,8 @@ class Rolling(Policy):
             arrived = tr.arrival <= t0 + EPS
             r = tr.arrival if arrived else tr.expected_arrival
             for i in todo:
+                if i in ids:                                  # v5: shared with a box already in the plan
+                    continue
                 tk = T[i]
                 if tk.kind == "R":
                     cr = (SEA, LAND) if self.sea_help else (LAND,)
@@ -196,6 +214,14 @@ class Rolling(Policy):
                 for q in T[i].preds:
                     if T[q].end is None and q in ids:
                         prec.append((q, i, T[q].h_plan(p)))
+        if getattr(sim, "yard", None) is not None:
+            # v5: precedences across boxes (a box waits for an outbound box on top, or for its own move)
+            have = {(a, b) for a, b, _ in prec}
+            for m in mt:
+                for q in T[m.id].preds:
+                    if q in ids and T[q].end is None and (q, m.id) not in have:
+                        prec.append((q, m.id, T[q].h_plan(p)))
+                        have.add((q, m.id))
         n_truck = sum(1 for m in mt if m.fixed_start is None and m.id not in sea)    # truck tasks + LD rehandles
         rec = {"t": t0, "n": len(mt), "n_truck_tasks": n_truck - n_ldrh, "n_ld_rh": n_ldrh, "n_sea": len(sea),
                "overflow_trucks": len(overflow), "overflow_cap": int(cut_by_cap)}

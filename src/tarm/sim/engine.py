@@ -116,6 +116,11 @@ class Simulator:
         for lst in self.qc_lifts.values():
             lst.sort(key=lambda t: t.qc_time)
         self.qc_stops: list[tuple] = []           # (time, qc, seconds, task id, kind)
+        self.yard = None                          # v5: tracked stacks (scenario.yard), rehandles found at run time
+        if getattr(scenario, "yard", None):
+            from .yard import Yard
+            self.yard = Yard(self, scenario.yard, sigma)
+            self.events = sorted(set(self.events) | set(self.yard.times()))
         self.log_every = log_every
         self.log: list[tuple] = []
         self._next_log = 0.0
@@ -135,6 +140,10 @@ class Simulator:
 
     def known(self, tk, case=None):
         return tk.info[f"case{case or self.policy.case}"] <= self.t + EPS
+
+    def add_event(self, x: float):
+        if x > self.t + EPS:
+            bisect.insort(self.events, x)
 
     def remaining(self, tr):
         """Task ids of truck ``tr`` not yet dispatched, in its natural order."""
@@ -156,12 +165,16 @@ class Simulator:
             return False
         tk = self.tasks[c.task]
         if c.phase == TO_PICK and abs(c.pos - tk.l1) < EPS and tk.release <= self.t + EPS and self.preds_done(tk):
+            if self.yard is not None:
+                self.yard.on_pick(tk)
             c.pos, c.phase, c.left = tk.l1, PICKING, tk.lam1
             tk.pick_start = self.t
             if self.qc_feedback and tk.kind == "DS" and tk.qc:
                 self._qc_late(tk, self.t - tk.agv_arrival - self.ds_buffer)
             return True
         if c.phase == TO_DROP and abs(c.pos - tk.l2) < EPS and (tk.kind != "LD" or tk.agv_arrival <= self.t + EPS):
+            if self.yard is not None and not self.yard.on_drop(tk):
+                return False                      # no stack fits in this bay: drive on to tk.l2
             c.pos, c.phase, c.left = tk.l2, DROPPING, tk.lam2
             tk.drop_start = self.t
             return True
@@ -291,6 +304,8 @@ class Simulator:
         """Advance one tick from self.t. Returns True if anything happened."""
         t, dt = self.t, self.dt
         changed = False
+        if self.yard is not None:
+            self.yard.advance()
         self.policy.on_tick(self)
         for v in (SEA, LAND):
             c = self.cranes[v]
@@ -376,8 +391,8 @@ class Simulator:
 
     def run(self):
         self.policy.reset(self)
-        total = len(self.tasks)
-        while self.n_done < total and self.t < self.cap:
+        while (self.n_done < len(self.tasks) or (self.yard is not None and self.yard.pending())) \
+                and self.t < self.cap:
             t_prev = self.t
             if not self._tick():
                 if not self._jump(t_prev):
