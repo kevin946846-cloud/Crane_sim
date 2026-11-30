@@ -383,7 +383,7 @@ def _background(rng: np.random.Generator, P: dict, horizon: float, start_hour: i
 
 # ---------------------------------------------------------------- v5: block stacks -------------------------------
 YARD_DEFAULTS = {"rows": 10, "tiers": 6, "fill": 0.47, "ld_good": 0.92, "ld_know_h": 4.0, "reach": 10,
-                 "row_alpha": 0.5}
+                 "row_alpha": 0.5, "dest": "nearest"}
 
 
 def _yard_init(rng: np.random.Generator, sea: list, go_all: list, horizon: float, cfg: dict) -> dict:
@@ -501,6 +501,9 @@ def generate(seed: int, load: float = BASE_LOAD, params: dict | None = None, war
         for tr in trucks:
             for j in tr.jobs:
                 j.rehandles = []
+        if cfg.get("dest") == "data":
+            R = P.get("rehandle", {})
+            cfg["shift"] = {"go": R.get("go_shift_share", {}), "ld": R.get("ld_shift_share", {})}
         yd = _yard_init(yard_rng, sea, go_all, horizon, cfg)
     return Scenario(seed, load, horizon, warmup_h * 3600, start_dow, start_hour, sea, trucks,
                     crane_start={"1": 2.0, "2": 39.0}, measure_s=measure_h * 3600, bg_tasks=bg, qc_link=qc_link,

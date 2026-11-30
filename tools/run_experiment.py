@@ -72,6 +72,8 @@ def main():
                     help="part of the mean model: fix only these sources at their means (all three = --mean-model)")
     ap.add_argument("--yard", action="store_true",
                     help="v5: track the block's stacks; rehandles found at run time instead of drawn")
+    ap.add_argument("--yard-dest", choices=("nearest", "data"), default="nearest",
+                    help="v5: rehandle destination = rule alone (nearest) or near a bay drawn from the data's shifts")
     a = ap.parse_args()
     fix = set(a.fix or ())
     out = Path(a.out)
@@ -95,14 +97,16 @@ def main():
                            + (("_fix-" + "-".join(sorted(fix))) if fix else "")
                            + (f"_sea{a.sea_scale:g}" if a.sea_scale != 1.0 else "")
                            + (f"_gorh{a.go_rh_scale:g}" if a.go_rh_scale != 1.0 else "")
-                           + ("_yard" if a.yard else ""))
+                           + ("_yard" if a.yard else "")
+                           + ("-data" if a.yard and a.yard_dest == "data" else ""))
                     if (out / "runs" / f"{key}.json").exists():
                         continue
                     sc = sc or generate(s, load, bg_due_min=due, ld_rh_scale=a.ld_rh_scale,
                                         ds_buffer_lifts=a.ds_buffer, info_lead_min=a.info_lead,
                                         info_err_frac=a.info_err, mean_model=a.mean_model,
                                         sea_scale=a.sea_scale, go_rh_scale=a.go_rh_scale,
-                                        fix_agv="agv" in fix, fix_travel="travel" in fix, yard=a.yard)
+                                        fix_agv="agv" in fix, fix_travel="travel" in fix,
+                                        yard=({"dest": a.yard_dest} if a.yard else False))
                     t0 = time.time()
                     kw = {}
                     if name in ("P2", "P4", "P2L", "P4L"):
@@ -126,7 +130,8 @@ def main():
                              horizon_min=a.horizon if a.horizon is not None else 60.0,
                              max_tasks=a.max_tasks if a.max_tasks is not None else 40,
                              info_lead=a.info_lead, info_err=a.info_err if a.info_lead is not None else None,
-                             model=config.MODEL_VERSION, run_s=round(time.time() - t0, 2), yard=a.yard)
+                             model=config.MODEL_VERSION, run_s=round(time.time() - t0, 2), yard=a.yard,
+                             yard_dest=a.yard_dest if a.yard else None)
                     if sim.yard is not None:
                         ys = sim.yard.stats()
                         m["yard"] = ys

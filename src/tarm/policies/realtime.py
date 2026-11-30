@@ -66,6 +66,21 @@ def first_free_sea(sim, tk):
     return tk
 
 
+def open_pred(sim, tk, v):
+    """v5: first predecessor of tk (depth first) that is not started, known and startable by crane v."""
+    T = sim.tasks
+    for q in tk.preds:
+        qt = T[q]
+        if qt.end is not None or qt.dispatch is not None:
+            continue
+        deeper = open_pred(sim, qt, v)
+        if deeper is not None:
+            return deeper
+        if v in qt.cranes and sim.known(qt) and sim.preds_done(qt):
+            return q
+    return None
+
+
 class SeaFixedOrder:
     """Seaside crane: fixed order, just in time; background work in the gaps."""
 
@@ -106,6 +121,12 @@ class SeaFixedOrder:
             rt = sim.tasks[r]
             if rt.dispatch is None:
                 return r if SEA in rt.cranes and sim.preds_done(rt) else None
+        if getattr(sim, "yard", None) is not None:
+            # v5: other predecessors (its own box to be moved first, an outbound box on top): never stand at
+            # the box while a predecessor nobody has started is still open; start it here if possible
+            T = sim.tasks
+            if any(T[q].end is None and T[q].dispatch is None for q in tk.preds):
+                return open_pred(sim, tk, SEA)
         return tk.id
 
     def select(self, sim):

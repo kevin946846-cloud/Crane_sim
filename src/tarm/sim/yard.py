@@ -32,7 +32,10 @@ row or tier (the calibrated means of tarm.geometry.Params are used, as in v4).
 from __future__ import annotations
 
 import math
+import zlib
 from dataclasses import dataclass
+
+import numpy as np
 
 from ..geometry import SEA, LAND, make_task
 from .model import SimTask, _noise
@@ -58,6 +61,11 @@ class Yard:
         self.sim, self.sigma = sim, sigma
         self.rows, self.tiers = int(cfg["rows"]), int(cfg["tiers"])
         self.reach = int(cfg.get("reach", 10))
+        # where a rehandled box goes: "data" = near a bay drawn from the data's shift distribution (the stack
+        # by the rule), "nearest" = the rule alone (nearly always the same bay)
+        self.dest = cfg.get("dest", "nearest")
+        self.shift = {k: ([int(x) for x in d], np.array([float(v) for v in d.values()]))
+                      for k, d in (cfg.get("shift") or {}).items()}
         self.ld_know = float(cfg.get("ld_know_h", 4.0)) * 3600
         self.box: dict[str, Box] = {}
         self.stacks: dict[tuple, list] = {(b, r): [] for b in range(1, SLOTS + 1) for r in range(self.rows)}
@@ -135,10 +143,21 @@ class Yard:
                 best = (key, st)
         return best
 
-    def _dest_bay(self, bx: Box, src: tuple) -> int:
-        """Rehandle target bay: fewest new rehandles, then nearest, then lowest stack."""
+    def _target_bay(self, rid: str, src_bay: int, kind: str) -> int:
+        """v5 'data' destination: the bay the data's shift distribution gives (fixed per rehandle id)."""
+        if self.dest != "data" or kind not in self.shift:
+            return src_bay
+        keys, w = self.shift[kind]
+        r = np.random.default_rng([self.sim.sc.seed, zlib.crc32(rid.encode()), 11])
+        s = keys[int(r.choice(len(keys), p=w / w.sum()))]
+        return int(min(SLOTS, max(1, src_bay + s)))
+
+    def _dest_bay(self, bx: Box, src: tuple, target: int | None = None) -> int:
+        """Rehandle target bay: fewest new rehandles, then nearest to ``target`` (default: its own bay), then
+        lowest stack."""
         leave = self._leave(bx)
         b0 = src[0]
+        tb = b0 if target is None else target
         best = None
         for reach in (self.reach, SLOTS):
             for b in range(max(1, b0 - reach), min(SLOTS, b0 + reach) + 1):
@@ -146,7 +165,7 @@ class Yard:
                 if got is None:
                     continue
                 (bad, h, _r), _st = got
-                key = (bad, abs(b - b0), h, b)
+                key = (bad, abs(b - tb), h, b)
                 if best is None or key < best[0]:
                     best = (key, b)
             if best is not None:
@@ -196,14 +215,7 @@ class Yard:
             x = self.box[xid]
             if x.rtask is not None and T[x.rtask].pick_start is None:
                 r = x.rtask                               # already planned by an outbound box higher up
-                rt = T[r]
-                for c, v in info.items():
-                    if v < rt.info[c]:
-                        rt.info[c] = v
-                        sim.add_event(v)
-                if rel < rt.release:
-                    rt.release = rel
-                    sim.add_event(rel)
+                self._share(r, info, rel)
                 last = r
                 mine.append(r)
                 continue
@@ -216,35 +228,66 @@ class Yard:
             if x.job is not None and T[x.job].pick_start is None:
                 T[x.job].preds.append(r)                  # that outbound box is picked at its new place
                 self.n_relocated_out += 1
+                if x.known:                               # its own job's crane may do the move too
+                    self._share(r, *self._owner(T[x.job])[:2])
+                    self._register(T[x.job], [r])
             last = r
             mine.append(r)
         if last is not None:
             tk.preds.append(last)
         self.found[tk.id] = len(mine)
+        own = bx.rtask                                    # its own box is to be moved first (for a box below)
+        if own is not None and T[own].pick_start is None:
+            self._share(own, info, rel)
+            mine = mine + [own]
+        if tk.kind == "LD":
+            tk.rehandles = []
+        self._register(tk, mine)
+
+    def _share(self, r: str, info: dict, rel: float):
+        """A rehandle needed by one more box: known and releasable from the earliest of their times."""
+        sim = self.sim
+        rt = sim.tasks[r]
+        for c, v in info.items():
+            if v < rt.info[c]:
+                rt.info[c] = v
+                sim.add_event(v)
+        if rel < rt.release:
+            rt.release = rel
+            sim.add_event(rel)
+
+    def _register(self, tk, rids):
+        """Put rehandles (in order) before the outbound box in its truck's sequence / its loading list."""
         if tk.kind == "GO":
-            tr = sim.trucks[tk.truck_id]
+            tr = self.sim.trucks[tk.truck_id]
             idx = tr.seq.index(tk.id)
-            for r in mine:                                # top first, before the box itself
+            for r in rids:
                 if r not in tr.seq:
                     tr.seq.insert(idx, r)
                     idx += 1
+                else:
+                    idx = max(idx, tr.seq.index(r) + 1)
                 if r not in tr.rehandles:
                     tr.rehandles.append(r)
         else:
-            tk.rehandles = list(mine)
+            for r in rids:
+                if r not in tk.rehandles:
+                    tk.rehandles.append(r)
 
     def _new_rehandle(self, x: Box, preds, info, rel, truck_id, sea_id) -> str:
         sim, p = self.sim, self.sim.p
         x.n_moves += 1
         rid = f"R{x.id}.{x.n_moves}"
         src = x.stack
-        dst = self._dest_bay(x, src)
+        target = self._target_bay(rid, src[0], "ld" if sea_id is not None else "go")
+        dst = self._dest_bay(x, src, target)
         base = make_task(rid, "R", src[0], p, to_bay=dst)
         f1, f2 = _noise(sim.sc.seed, rid, self.sigma)
         t = SimTask(rid, "R", base.l1, base.l2, base.lam1 * f1, base.lam2 * f2, base.lam1, base.lam2,
                     release=rel, info=dict(info), preds=list(preds), cranes=(SEA, LAND),
                     truck_id=truck_id, sea_id=sea_id)
         t.box = x.id
+        t.rtarget = target
         sim.tasks[rid] = t
         x.rtask = rid
         sim.add_event(rel)
@@ -274,7 +317,7 @@ class Yard:
         bx.stack = None
         if tk.kind == "R":
             bx.rtask = None
-            tk.l2 = float(self._dest_bay(bx, st))
+            tk.l2 = float(self._dest_bay(bx, st, getattr(tk, "rtarget", None)))
 
     def on_drop(self, tk) -> bool:
         """The crane is at tk.l2 and about to drop. False: no stack fits here, tk.l2 now names another bay."""

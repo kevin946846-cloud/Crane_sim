@@ -53,3 +53,18 @@ def test_found_rehandles_are_done_before_the_box():
         tk = T[j]
         for q in tk.preds:
             assert T[q].end <= tk.pick_start + 1e-6
+
+
+@pytest.mark.parametrize("seed,load,name", [(8, 0.9, "P3"), (27, 1.0, "P1")])
+def test_full_runs_that_once_stalled_finish(seed, load, name):
+    """Regression (2026-12-01): a loading box whose own box had to be moved first, or whose stack order
+    disagreed with the seaside order, used to stop the seaside crane for good."""
+    sim = simulate(generate(seed, load, yard=True), POLICIES[name]())
+    assert not sim.deadlock and sim.n_done == len(sim.tasks)
+
+
+def test_data_destination_keeps_bay_shifts():
+    sim = simulate(generate(3, 0.9, warmup_h=1.0, measure_h=6.0, tail_h=1.0, yard={"dest": "data"}), POLICIES["P1"]())
+    rh = [t for t in sim.tasks.values() if t.kind == "R"]
+    assert not sim.deadlock and sim.n_done == len(sim.tasks)
+    assert sum(t.l2 != t.l1 for t in rh) > 0.3 * len(rh)      # not all within the same bay
