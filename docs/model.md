@@ -2,7 +2,9 @@
 
 이 문서는 `src/tarm/model/mpetd.py`가 푸는 모형을 식으로 적은 것이다. 바탕은 Shin & Kim의 다중 크레인 스케줄링 모형 **MP-ETD**와 그 강화판 **MP-ETD+**다.
 
-> Shin, S. & Kim, K. H., "Advances in Multi-Crane Scheduling: Extended Non-Interference Modeling and Temporal-Constraint-Based Valid Inequalities" (EJOR 투고본).
+> Shin, W.-J. & Kim, H.-J. (2026). Advances in multi-crane scheduling: Extended non-interference modeling and temporal-constraint-based valid inequalities. *European Journal of Operational Research*, 331(1), 35–47. https://doi.org/10.1016/j.ejor.2025.10.032
+>
+> 이 문서의 식 · 정의 번호는 투고본(EJOR-D-25-01841, 2025년 6월) 기준이다. 모형 이름(ETD, MP-ETD, MP-ETD+)과 구조는 출판본과 같다(출판본을 인용해 같은 모형을 다시 적은 Shin, Yoon & Kim (2026), *Flexible Services and Manufacturing Journal*, https://doi.org/10.1007/s10696-026-09691-4 부록 B로 확인).
 
 용어: 리로케이션(반출·적하) = 예전 '리핸들', 해측 마감 = 시간창 [aᵢ, bᵢ]의 끝 bᵢ(2026-11-17 문헌 용어로 통일, 코드 이름은 그대로).
 
