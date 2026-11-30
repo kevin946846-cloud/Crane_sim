@@ -68,3 +68,10 @@ def test_data_destination_keeps_bay_shifts():
     rh = [t for t in sim.tasks.values() if t.kind == "R"]
     assert not sim.deadlock and sim.n_done == len(sim.tasks)
     assert sum(t.l2 != t.l1 for t in rh) > 0.3 * len(rh)      # not all within the same bay
+
+
+def test_seaside_box_waiting_through_a_rehandle_finishes():
+    """Regression: loading box under ordinary boxes under another loading box that is due later in the
+    seaside order (P3, seed 25, load 0.75, data destinations) used to stop the seaside crane."""
+    sim = simulate(generate(25, 0.75, yard={"dest": "data"}), POLICIES["P3"]())
+    assert not sim.deadlock and sim.n_done == len(sim.tasks)

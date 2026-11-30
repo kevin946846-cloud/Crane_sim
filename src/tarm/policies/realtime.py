@@ -56,13 +56,30 @@ class Background:
         return None
 
 
-def first_free_sea(sim, tk):
-    """v5: a seaside box under another seaside box that has to go first (stacked above it): that one first.
-    The seaside order can change while the run goes (QC feedback), the stack cannot."""
+def sea_preds(sim, tk, seen=None):
+    """v5: seaside tasks not yet dispatched that tk waits for, directly or through rehandles."""
+    seen = set() if seen is None else seen
+    out = []
     for q in tk.preds:
+        if q in seen:
+            continue
+        seen.add(q)
         qt = sim.tasks[q]
-        if qt.kind in ("DS", "LD") and qt.dispatch is None:
-            return first_free_sea(sim, qt)
+        if qt.end is not None or qt.dispatch is not None:
+            continue
+        if qt.kind in ("DS", "LD"):
+            out.append(qt)
+        elif qt.kind == "R":
+            out += sea_preds(sim, qt, seen)
+    return out
+
+
+def first_free_sea(sim, tk):
+    """v5: a seaside box under another seaside box that has to go first (stacked above it, possibly with
+    other boxes between): that one first. The seaside order can change while the run goes (QC feedback),
+    the stack cannot."""
+    for qt in sea_preds(sim, tk):
+        return first_free_sea(sim, qt)
     return tk
 
 

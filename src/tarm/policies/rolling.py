@@ -36,7 +36,7 @@ import math
 from ..geometry import SEA, LAND
 from ..model import Instance, MTask, solve
 from ..sim.engine import Policy, TO_PICK, PICKING, TO_DROP, DROPPING
-from .realtime import P1, P3, Background, SeaFixedOrder
+from .realtime import P1, P3, Background, SeaFixedOrder, sea_preds
 
 EPS = 1e-9
 
@@ -150,9 +150,8 @@ class Rolling(Policy):
                 if i in seen:
                     return
                 seen.add(i)
-                for q in T[i].preds:
-                    if T[q].kind in ("DS", "LD") and T[q].dispatch is None:
-                        visit(q)
+                for qt in sea_preds(sim, T[i]):
+                    visit(qt.id)
                 order.append(i)
             for i in sea:
                 visit(i)
