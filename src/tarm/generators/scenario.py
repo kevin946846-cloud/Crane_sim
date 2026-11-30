@@ -383,7 +383,7 @@ def _background(rng: np.random.Generator, P: dict, horizon: float, start_hour: i
 
 # ---------------------------------------------------------------- v5: block stacks -------------------------------
 YARD_DEFAULTS = {"rows": 10, "tiers": 6, "fill": 0.47, "ld_good": 0.92, "ld_know_h": 4.0, "reach": 10,
-                 "row_alpha": 0.5, "dest": "nearest"}
+                 "row_alpha": 0.5, "dest": "data"}
 
 
 def _yard_init(rng: np.random.Generator, sea: list, go_all: list, horizon: float, cfg: dict) -> dict:

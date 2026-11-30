@@ -72,7 +72,7 @@ def main():
                     help="part of the mean model: fix only these sources at their means (all three = --mean-model)")
     ap.add_argument("--yard", action="store_true",
                     help="v5: track the block's stacks; rehandles found at run time instead of drawn")
-    ap.add_argument("--yard-dest", choices=("nearest", "data"), default="nearest",
+    ap.add_argument("--yard-dest", choices=("nearest", "data"), default="data",
                     help="v5: rehandle destination = rule alone (nearest) or near a bay drawn from the data's shifts")
     a = ap.parse_args()
     fix = set(a.fix or ())

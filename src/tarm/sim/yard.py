@@ -21,8 +21,11 @@ A rehandle already planned for a box on top (by an outbound box higher up) is sh
 
 Where a box goes (same rule in every policy, terminal information only):
   * rehandle: within ``reach`` bays of its bay, a stack that is not full, not frozen and not its own, chosen
-    by (loading boxes below that leave before it, distance in bays, height): "fewest new rehandles". The bay
-    is chosen when the box is picked; the stack when the crane is there.
+    by (loading boxes below that leave before it, distance in bays to the aim, height): "fewest new
+    rehandles". The aim (``dest="data"``, default) is a bay drawn from the data's shift distribution, fixed
+    per rehandle, so moves keep the data's distances (and with them the calibrated rehandle time); with
+    ``dest="nearest"`` the aim is the box's own bay (then nearly every move stays in its bay). The bay is
+    chosen when the box is picked; the stack when the crane is there.
   * discharge / gate-in: its bay (from the data), the stack with the fewest loading boxes, then the lowest.
     Import boxes are not avoided: the terminal does not know when their truck will come.
   * no stack fits in the bay: the nearest bay with one (the crane drives on).
@@ -63,7 +66,7 @@ class Yard:
         self.reach = int(cfg.get("reach", 10))
         # where a rehandled box goes: "data" = near a bay drawn from the data's shift distribution (the stack
         # by the rule), "nearest" = the rule alone (nearly always the same bay)
-        self.dest = cfg.get("dest", "nearest")
+        self.dest = cfg.get("dest", "data")
         self.shift = {k: ([int(x) for x in d], np.array([float(v) for v in d.values()]))
                       for k, d in (cfg.get("shift") or {}).items()}
         self.ld_know = float(cfg.get("ld_know_h", 4.0)) * 3600
