@@ -614,7 +614,7 @@ body {
       <div>
         <h2 style="font-size:20px;font-weight:700;margin-bottom:4px">실험 전 입력 시나리오: seed별 작업량</h2>
         <p style="font-size:13px;color:var(--text-sub)">
-          시뮬레이션을 돌리기 전에 seed 하나(= 무작위로 뽑은 하루)에 블록으로 들어오는 일을 미리 생성해 요약합니다. 48시간 측정 구간 기준, 가상 모수 <code class="mono">virtual_v1</code>.
+          시뮬레이션을 돌리기 전에 seed 하나(= 무작위로 뽑은 시나리오 하나)에 블록으로 들어오는 일을 미리 생성해 요약합니다. 48시간 측정 구간 기준, 가상 모수 <code class="mono">virtual_v1</code>.
         </p>
       </div>
       <div class="selector-pair">
@@ -717,8 +717,8 @@ body {
           <div class="mini-kpi-sub">부트스트랩 95% 구간 +18 ~ +26%</div>
         </div>
         <div class="mini-kpi">
-          <div class="mini-kpi-lbl">QC 정지* (48시간, 부하 0.9)</div>
-          <div class="mini-kpi-val mono">245 → 190분</div>
+          <div class="mini-kpi-lbl">정시성 위반 (48시간, 부하 0.9)</div>
+          <div class="mini-kpi-val mono">256 → 192분</div>
           <div class="mini-kpi-sub">해측 마감 초과 −9건 · 25/30 seed 감소</div>
         </div>
       </div>
@@ -937,7 +937,7 @@ body {
           <table class="data-table" id="res-policy-table"></table>
         </div>
         <div class="footnote">
-          <span>* QC 정지는 QC 허용치 · 양하 버퍼 가정값에 따라 절대값이 바뀌므로 <strong>정책 간 상대 비교로만 해석</strong>. P4 − P1은 부하 1.0에서만 Holm 보정 후 유의.</span>
+          <span>* 이 화면의 해측 숫자는 QC 정지(블록이 늦어 QC가 멈춘 시간)다. 발표의 해측 지표인 정시성 위반 시간(부하 0.9에서 P1 256 → P4 192분)과 상관이 0.995라 방향이 같다. QC 정지는 QC 허용치 · 양하 버퍼 가정값에 따라 절대값이 바뀌므로 <strong>정책 간 상대 비교로만 해석</strong>. P4 − P1은 부하 1.0에서만 Holm 보정 후 유의.</span>
         </div>
       </div>
 
@@ -959,7 +959,7 @@ body {
   <section id="view-run" class="view-panel">
     <div style="margin-bottom:14px">
       <h2 style="font-size:20px;font-weight:700;margin-bottom:4px">직접 실행: 정책 · 부하 · seed를 골라 시뮬레이션 돌리기</h2>
-      <p style="font-size:13px;color:var(--text-sub)">같은 seed(같은 하루)에서 정책만 바꿔 돌리고, 기준 정책(P1, 없으면 맨 앞 정책)과 짝지어 비교합니다. 모든 값은 가상 모수 <code class="mono">virtual_v1</code>로 만든 가상 데이터입니다.</p>
+      <p style="font-size:13px;color:var(--text-sub)">같은 seed(같은 시나리오)에서 정책만 바꿔 돌리고, 기준 정책(P1, 없으면 맨 앞 정책)과 짝지어 비교합니다. 모든 값은 가상 모수 <code class="mono">virtual_v1</code>로 만든 가상 데이터입니다.</p>
     </div>
     <div id="run-offline" class="note-box" style="display:none;margin-bottom:16px"></div>
     <div class="grid-12" style="margin-bottom:16px">
@@ -970,7 +970,7 @@ body {
           <span class="lab">부하</span><div class="row" id="run-load"></div>
           <span class="lab">seed</span>
           <div class="row"><input class="run-input" id="run-s0" type="number" min="1" max="1000" value="1"> ~ <input class="run-input" id="run-s1" type="number" min="1" max="1000" value="3">
-            <span class="run-hint">seed 하나 = 무작위로 뽑은 하루 하나 (본실험은 1~30)</span></div>
+            <span class="run-hint">seed 하나 = 무작위로 뽑은 시나리오 하나, 측정 48시간 (본실험은 1~30)</span></div>
           <span class="lab">앞 구간</span>
           <div class="row"><select class="run-input" id="run-hor" style="width:auto"><option>30</option><option>45</option><option selected>60</option><option>90</option></select><span class="run-hint">분 · 롤링 정책(P2 · P4 · P2L · P4L)만 해당, 기준 60</span></div>
           <span class="lab">반출 리로케이션</span>
