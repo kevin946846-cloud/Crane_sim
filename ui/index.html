@@ -703,13 +703,13 @@ body {
       <div class="hero-kpi-mini">
         <div class="mini-kpi">
           <div class="mini-kpi-lbl">트럭 평균 체류 (부하 0.9, seed 30)</div>
-          <div class="mini-kpi-val mono">56.6 → 29.6분</div>
-          <div class="mini-kpi-sub">−27.0분 · 30개 seed 모두 감소</div>
+          <div class="mini-kpi-val mono">56.7 → 29.5분</div>
+          <div class="mini-kpi-sub">−27.2분 · 30개 seed 모두 감소</div>
         </div>
         <div class="mini-kpi">
           <div class="mini-kpi-lbl">60분 넘게 머문 트럭 (부하 0.9)</div>
-          <div class="mini-kpi-val mono">31.6% → 12.4%</div>
-          <div class="mini-kpi-sub mono">p95 150.1 → 93.6분</div>
+          <div class="mini-kpi-val mono">31.6% → 12.3%</div>
+          <div class="mini-kpi-sub mono">p95 150.0 → 93.0분</div>
         </div>
         <div class="mini-kpi">
           <div class="mini-kpi-lbl">같은 체류 수준의 트럭 처리량 (seed 10)</div>
@@ -1064,42 +1064,27 @@ const KINDS = [
 
 const V4_LOADS = {
   '0.75': {
-    p1: 32.3, p2: 22.5, p3: 29.7, p4: 19.4, p2l: 26.9, p4l: 23.1,
-    diff: -12.9, hw: 3.2, wins: '30/30',
-    rolling: -5.4, share: -4.4, gate: -3.0,
-    over60_p1: 14.8, over60_p4: 5.5, p95_p1: 91.0, p95_p4: 61.0,
-    qc_diff: -52, qc_p: '0.07', ldrh_p1: 24.4, ldrh_p4: 8.4,
-    go_share: '30.8%', ld_share: '55.0%', qc_p1: 250.2, qc_p4: 197.9, late_d: -9.3, util_p4: '해 81.3 / 육 71.1%',
+    p1: 32.3, p2: 22.5, p3: 29.7, p4: 19.5, p2l: 26.9, p4l: 23.1, diff: -12.8, hw: 3.2, wins: '30/30', rolling: -5.4, share: -4.4, gate: -3.0, over60_p1: 14.8, over60_p4: 5.5, p95_p1: 91.0, p95_p4: 61.1, qc_diff: -58, qc_p: '0.014', ldrh_p1: 24.8, ldrh_p4: 8.0, go_share: '30.4%', ld_share: '55.0%', qc_p1: 250.9, qc_p4: 192.5, late_d: -9.4, util_p4: '해 81.3 / 육 71.1%',
     by_kind: [
-      { k: '반입만 (49%)', p1: 29.4, p4: 15.7, d: '-13.6 ± 3.5', w: '30/30' },
+      { k: '반입만 (49%)', p1: 29.4, p4: 15.8, d: '-13.5 ± 3.4', w: '30/30' },
       { k: '반출·리로케이션 없음 (16%)', p1: 28.0, p4: 13.2, d: '-14.8 ± 4.7', w: '30/30' },
       { k: '반출·리로케이션 있음 (36%)', p1: 38.3, p4: 27.2, d: '-11.1 ± 2.8', w: '30/30' }
     ]
   },
   '0.90': {
-    p1: 56.6, p2: 32.7, p3: 56.5, p4: 29.6, p2l: 44.8, p4l: 44.3,
-    diff: -27.0, hw: 5.9, wins: '30/30',
-    rolling: -11.8, share: -12.1, gate: -3.1,
-    over60_p1: 31.6, over60_p4: 12.4, p95_p1: 150.1, p95_p4: 93.6,
-    qc_diff: -56, qc_p: '0.06', ldrh_p1: 24.4, ldrh_p4: 12.2,
-    go_share: '40.4%', ld_share: '49.2%', qc_p1: 245.4, qc_p4: 189.9, late_d: -9.0, util_p4: '해 83.9 / 육 79.2%',
+    p1: 56.7, p2: 32.8, p3: 56.5, p4: 29.5, p2l: 44.9, p4l: 44.3, diff: -27.2, hw: 5.8, wins: '30/30', rolling: -11.8, share: -12.1, gate: -3.3, over60_p1: 31.6, over60_p4: 12.3, p95_p1: 150.0, p95_p4: 93.0, qc_diff: -53, qc_p: '0.071', ldrh_p1: 23.9, ldrh_p4: 11.4, go_share: '40.3%', ld_share: '49.0%', qc_p1: 244.2, qc_p4: 191.1, late_d: -8.4, util_p4: '해 83.8 / 육 79.2%',
     by_kind: [
-      { k: '반입만 (49%)', p1: 54.7, p4: 25.1, d: '-29.6 ± 6.6', w: '30/30' },
-      { k: '반출·리로케이션 없음 (15%)', p1: 50.8, p4: 18.9, d: '-32.0 ± 6.9', w: '30/30' },
-      { k: '반출·리로케이션 있음 (35%)', p1: 62.1, p4: 40.6, d: '-21.5 ± 5.4', w: '30/30' }
+      { k: '반입만 (49%)', p1: 54.7, p4: 25.0, d: '-29.8 ± 6.6', w: '30/30' },
+      { k: '반출·리로케이션 없음 (15%)', p1: 50.9, p4: 18.9, d: '-31.9 ± 6.9', w: '30/30' },
+      { k: '반출·리로케이션 있음 (35%)', p1: 62.1, p4: 40.3, d: '-21.8 ± 5.2', w: '30/30' }
     ]
   },
   '1.00': {
-    p1: 90.5, p2: 43.1, p3: 93.5, p4: 40.6, p2l: 72.0, p4l: 67.0,
-    diff: -49.9, hw: 12.1, wins: '30/30',
-    rolling: -18.5, share: -28.9, gate: -2.6,
-    over60_p1: 51.0, over60_p4: 20.6, p95_p1: 213.4, p95_p4: 126.5,
-    qc_diff: -98, qc_p: '0.004', ldrh_p1: 28.6, ldrh_p4: 10.5,
-    go_share: '45.9%', ld_share: '42.7%', qc_p1: 268.7, qc_p4: 170.5, late_d: -14.6, util_p4: '해 84.9 / 육 83.4%',
+    p1: 90.5, p2: 43.2, p3: 93.4, p4: 40.2, p2l: 72.2, p4l: 66.9, diff: -50.2, hw: 12.1, wins: '30/30', rolling: -18.2, share: -29.0, gate: -3.0, over60_p1: 51.0, over60_p4: 20.4, p95_p1: 213.4, p95_p4: 125.9, qc_diff: -99, qc_p: '0.004', ldrh_p1: 28.4, ldrh_p4: 10.2, go_share: '45.9%', ld_share: '42.7%', qc_p1: 272.3, qc_p4: 173.6, late_d: -14.1, util_p4: '해 84.9 / 육 83.3%',
     by_kind: [
-      { k: '반입만 (49%)', p1: 88.3, p4: 35.7, d: '-52.6 ± 11.8', w: '30/30' },
-      { k: '반출·리로케이션 없음 (15%)', p1: 84.3, p4: 27.3, d: '-57.0 ± 14.1', w: '30/30' },
-      { k: '반출·리로케이션 있음 (35%)', p1: 96.3, p4: 53.0, d: '-43.2 ± 12.1', w: '29/30' }
+      { k: '반입만 (49%)', p1: 88.3, p4: 35.4, d: '-52.8 ± 11.8', w: '30/30' },
+      { k: '반출·리로케이션 없음 (15%)', p1: 84.3, p4: 26.8, d: '-57.4 ± 14.1', w: '30/30' },
+      { k: '반출·리로케이션 있음 (35%)', p1: 96.3, p4: 52.6, d: '-43.6 ± 12.1', w: '29/30' }
     ]
   }
 };
@@ -1756,12 +1741,12 @@ function renderResults() {
     </svg>`;
 
   const polRows = [
-    ['P1','기준 · 실시간 규칙',32.3,56.6,90.5,'31.6%','245.4'],
-    ['P2','블록 도착 · 통합 롤링 + 분담',22.5,32.7,43.1,'13.4%','170.7'],
-    ['P3','게이트 정보 · 실시간 단독',29.7,56.5,93.5,'32.4%','256.9'],
-    ['P4','제안 · 게이트 + 통합 롤링 + 양방향 분담',19.4,29.6,40.6,'12.4%','189.9'],
-    ['P2L','P2, 분담 제거 (비교군)',26.9,44.8,72.0,'19.9%','191.3'],
-    ['P4L','P4, 분담 제거 (비교군)',23.1,44.3,67.0,'22.2%','199.8']
+    ['P1','기준 · 실시간 규칙',32.3,56.7,90.5,'31.6%','244.2'],
+    ['P2','블록 도착 · 통합 롤링 + 분담',22.5,32.8,43.2,'13.4%','172.4'],
+    ['P3','게이트 정보 · 실시간 단독',29.7,56.5,93.4,'32.5%','258.7'],
+    ['P4','제안 · 게이트 + 통합 롤링 + 양방향 분담',19.5,29.5,40.2,'12.3%','191.1'],
+    ['P2L','P2, 분담 제거 (비교군)',26.9,44.9,72.2,'19.9%','194.1'],
+    ['P4L','P4, 분담 제거 (비교군)',23.1,44.3,66.9,'22.3%','207.7']
   ];
   document.getElementById('res-policy-table').innerHTML = `
     <thead><tr><th>정책</th><th>구성</th><th class="r">0.75</th><th class="r">0.90</th><th class="r">1.00</th><th class="r">60분↑(0.9)</th><th class="r">QC 정지*(0.9)</th></tr></thead>
@@ -1830,7 +1815,7 @@ function renderSubTab() {
     el.innerHTML = `<p style="font-size:12.5px;color:var(--text-sub);margin-bottom:10px">변동 모형(본실험) 대비 차이, 부하 1.0 · seed 30. 선박 · 트럭 도착은 그대로 두고 나머지 흔들림만 끔. <strong style="color:var(--gorel)">빨간 값</strong> = 95% 구간이 0을 포함하지 않음.</p>
       <table class="data-table"><thead><tr><th>조건</th><th class="r">체류 P1</th><th class="r">체류 P4</th><th class="r">QC 정지 P1*</th><th class="r">QC 정지 P4*</th></tr></thead>
       <tbody>${rows.map((r,k)=>`<tr class="${k===3?'highlight':''}"><td>${r[0]}</td><td class="r mono">${f(r[1])}</td><td class="r mono">${f(r[2])}</td><td class="r mono">${f(r[3])}</td><td class="r mono">${f(r[4])}</td></tr>`).join('')}</tbody></table>
-      <div class="note-box" style="margin-top:10px">트럭 체류는 평균 모형으로 돌려도 차이가 없고, 제안 효과도 −49.9분(변동) 대 −50.2분(평균)으로 같습니다. QC 정지는 평균 모형이 약 15~25% 적게 보며, 가장 큰 요인은 AGV 도착 흔들림입니다.</div>`;
+      <div class="note-box" style="margin-top:10px">트럭 체류는 평균 모형으로 돌려도 차이가 없고, 제안 효과도 −50.2분(변동) 대 −50.2분(평균)으로 같습니다. QC 정지는 평균 모형이 약 15~25% 적게 보며, 가장 큰 요인은 AGV 도착 흔들림입니다.</div>`;
   } else if (resSubTab === 'sens') {
     el.innerHTML = `<p style="font-size:12.5px;color:var(--text-sub);margin-bottom:10px">민감도 시나리오별 분담 효과 및 전체 효과 (부하 0.9, seed 10):</p>
       <table class="data-table"><thead><tr><th>시나리오</th><th class="r">분담 (P2−P2L)</th><th class="r">전체 (P4−P1)</th><th>해석</th></tr></thead>

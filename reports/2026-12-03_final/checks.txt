@@ -1,0 +1,4 @@
+runs: 540 (6 policies x 3 loads x 30 seeds), all complete, min crane gap >= 3 bays
+truck-record mean dwell vs run summary: max abs difference 5.68e-14 min
+optimal share of rolling plans: 0.909 (min run) .. 0.987-0.996 (policy x load means)
+corr(sea_late_sum_min, qc_stop_min) = 0.9943

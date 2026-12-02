@@ -10,7 +10,7 @@ relocations + seaside background moves; land work = GI/GO + delivery relocations
 Each item is placed in the hour it becomes known/needed: sea tasks at the planned AGV arrival, trucks at
 block arrival, background moves at release.
 
-If main-experiment results exist (results/v3_main, results/v4_main30), each seed also gets its P1 and
+If main-experiment results exist (results/main30_late, the final run set), each seed also gets its P1 and
 P4 mean truck dwell and QC stop, so the UI can relate input workload to outcome.
 
 Usage:
@@ -101,7 +101,7 @@ def summarise(seed: int, load: float, p: Params) -> dict:
 def load_outcomes() -> dict:
     """(seed, load, policy) -> dwell / QC stop from the main experiment, if the runs are on disk."""
     out = {}
-    for d in ("results/v3_main/runs", "results/v4_main30/runs"):
+    for d in ("results/main30_late/runs",):
         for f in glob.glob(str(ROOT / d / "P[14]_s*_L*_d60.json")):
             fl = json.load(open(f))["flat"]
             out[f"{fl['seed']}|{fl['load']}|{fl['policy']}"] = {
