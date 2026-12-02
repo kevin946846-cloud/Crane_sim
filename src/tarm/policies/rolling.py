@@ -21,6 +21,9 @@ the plan gave to the other crane and nobody has started, the waiting crane does 
 crane may do background work that fits. The seaside crane never lets a truck-side task push back a
 seaside task that is due; when one is due it first does the rehandles on top of it, and it never starts a
 loading box while a rehandle above it is still unassigned. Empty queue -> the real-time rule (P2: P1, P4: P3).
+v6 pre-moves (bay-to-bay, optional): planned like rehandles (the box's own job is planned at the pre-move's
+target bay); a crane drops one it would not end in time; the seaside crane also fills gaps with pre-moves of
+loading boxes beyond the horizon (as in the real-time rule).
 Fallback: no solution -> previous queues are kept; no previous plan -> the real-time rule.
 
 v4 options (2026-11-18, defaults = v3): ``exec_mode="time"`` also keeps a crane from leaving for a planned
@@ -36,7 +39,7 @@ import math
 from ..geometry import SEA, LAND
 from ..model import Instance, MTask, solve
 from ..sim.engine import Policy, TO_PICK, PICKING, TO_DROP, DROPPING
-from .realtime import P1, P3, Background, SeaFixedOrder, sea_preds
+from .realtime import P1, P3, Background, SeaFixedOrder, sea_preds, b2b_ok, opt_b2b
 
 EPS = 1e-9
 
@@ -172,10 +175,12 @@ class Rolling(Policy):
                 ids.add(r)
                 n_ldrh += 1
             for r in tk.rehandles + [i]:
+                if r != i and r not in ids:                  # v6: a skipped pre-move is not in the plan
+                    continue
                 for q in T[r].preds:
                     if q in ids and T[q].end is None:
                         prec.append((q, r, T[q].h_plan(p)))
-            mt.append(MTask(i, tk.l1, tk.l2, tk.lam1_plan, tk.lam2_plan, (SEA,), a=max(t0, tk.a), b=tk.b,
+            mt.append(MTask(i, self._l1(T, tk, ids), tk.l2, tk.lam1_plan, tk.lam2_plan, (SEA,), a=max(t0, tk.a), b=tk.b,
                             fixed_crane=SEA if pinned.get(i) == SEA else None, pinned=pinned.get(i) == SEA))
             ids.add(i)
             if prev is not None:
@@ -206,7 +211,7 @@ class Rolling(Policy):
                 else:
                     cr, a, rr = (LAND,), max(t0, r), r
                 pv = pinned.get(i)
-                mt.append(MTask(i, tk.l1, tk.l2, tk.lam1_plan, tk.lam2_plan, cr, a=a, r=rr,
+                mt.append(MTask(i, self._l1(T, tk, ids), tk.l2, tk.lam1_plan, tk.lam2_plan, cr, a=a, r=rr,
                                 fixed_crane=pv if pv in cr else None, pinned=pv in cr if pv else False))
                 ids.add(i)
             for i in todo:
@@ -247,6 +252,15 @@ class Rolling(Policy):
             self.n_fallback += 1
             rec["fallback"] = "previous" if self.has_plan else "rule"
         self.stats.append(rec)
+
+    @staticmethod
+    def _l1(T, tk, ids):
+        """v6: an outbound box with a pre-move in the plan is planned at the pre-move's target bay."""
+        for q in tk.preds:
+            qt = T[q]
+            if q in ids and getattr(qt, "b2b", False) and qt.end is None:
+                return qt.l2
+        return tk.l1
 
     def _stability(self, T, sol, q):
         """Change against the previous plan, over tasks in both plans and not yet dispatched."""
@@ -307,7 +321,7 @@ class Rolling(Policy):
             deeper = self._open_pred(sim, v, qt)
             if deeper is not None:
                 return deeper
-            if v in qt.cranes and sim.known(qt) and sim.preds_done(qt):
+            if v in qt.cranes and sim.known(qt) and sim.preds_done(qt) and b2b_ok(sim, qt, v):
                 if v == SEA and qt.sea_id is None:   # helping with truck work only if seaside work is not delayed
                     nxt, due = self._sea_due(sim)
                     p = sim.p
@@ -329,6 +343,9 @@ class Rolling(Policy):
             if tid is not None:
                 return tid
         head = self._head(sim, v) if self.has_plan else None
+        while head is not None and opt_b2b(head) and sim.known(head) and sim.preds_done(head) \
+                and not b2b_ok(sim, head, v):          # v6: a pre-move that would end too late is dropped
+            head = self._head(sim, v)
         if head is None:
             if v == SEA:
                 return self.sea_rule.select(sim)
@@ -348,6 +365,16 @@ class Rolling(Policy):
             return steal
         def fits(g):
             return t + sim.travel(v, g.l1) + g.h_plan(p) + abs(g.l2 - head.l1) * p.t_hat <= ready
+        if v == SEA and ready < math.inf:
+            nxt, due = self._sea_due(sim)
+
+            def fits_sea(g):
+                if not fits(g):
+                    return False
+                return nxt is None or t + sim.travel(SEA, g.l1) + g.h_plan(p) + abs(g.l2 - nxt.l1) * p.t_hat <= due
+            m = self.sea_rule.b2b_gap(sim, fits_sea)
+            if m is not None and m not in self.queue[LAND]:
+                return m
         return self.bg[v].oldest(sim, fits)
 
     def park(self, sim, v):

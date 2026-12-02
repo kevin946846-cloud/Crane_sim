@@ -29,6 +29,18 @@ Where a box goes (same rule in every policy, terminal information only):
   * discharge / gate-in: its bay (from the data), the stack with the fewest loading boxes, then the lowest.
     Import boxes are not avoided: the terminal does not know when their truck will come.
   * no stack fits in the bay: the nearest bay with one (the crane drives on).
+v6 (2026-12-02), ``b2b=True``: bay-to-bay pre-move ("B to B") of outbound boxes towards their exchange.
+  * When: at the box's snapshot (GO: gate-in; LD: QC plan), if it can be brought at least ``b2b_min_gain``
+    bays closer to its exchange (GO: landside, LD: seaside). Not if the box is to be moved anyway (it already
+    has a rehandle for a box below it).
+  * Task: a move of the box itself (kind "R", ``b2b=True``) after the rehandles on top of it and before its
+    own job, to the bay nearest the exchange with a fitting stack (the same "fewest new rehandles" stack rule).
+    Its own job then picks it at the new bay. Either crane may do it (the policies narrow, as for rehandles).
+  * Optional: a pre-move nobody has started is dropped ("skipped": the box stays, the job picks it where it
+    is) once it is too late, i.e. when the truck reaches the block (GO) or the loading box's release (LD), or
+    when a policy finds it would not end before then. A pre-move that another box below now waits for (it
+    clears that box too) is no longer optional.
+  * Same rule for every policy. Who does it and when follows each policy's own rule (see the policies).
 Background moves stay abstract (they do not change the tracked stacks). Handling times do not depend on the
 row or tier (the calibrated means of tarm.geometry.Params are used, as in v4).
 """
@@ -57,6 +69,7 @@ class Box:
     rtask: str | None = None      # rehandle task that will move it (not yet picked)
     n_moves: int = 0
     pending_snap: bool = False    # snapshot due while a crane held it: taken at the drop
+    b2b: str | None = None        # v6: its pre-move task (B to B), not yet picked
 
 
 class Yard:
@@ -70,6 +83,10 @@ class Yard:
         self.shift = {k: ([int(x) for x in d], np.array([float(v) for v in d.values()]))
                       for k, d in (cfg.get("shift") or {}).items()}
         self.ld_know = float(cfg.get("ld_know_h", 4.0)) * 3600
+        self.b2b = bool(cfg.get("b2b", False))                   # v6: bay-to-bay pre-moves
+        self.b2b_gain = int(cfg.get("b2b_min_gain", 5))
+        self.b2b_open: list[str] = []                            # pre-moves not yet dispatched or skipped
+        self.b2b_ids: list[str] = []                             # every pre-move created
         self.box: dict[str, Box] = {}
         self.stacks: dict[tuple, list] = {(b, r): [] for b in range(1, SLOTS + 1) for r in range(self.rows)}
         for key, lst in cfg["stacks"].items():
@@ -108,6 +125,8 @@ class Yard:
         while self.k < len(self.snaps) and self.snaps[self.k][0] <= t + EPS:
             self._snapshot(self.snaps[self.k][1])
             self.k += 1
+        if self.b2b_open:
+            self._b2b_expire()
 
     # ------------------------------------------------------------------ information
     def _leave(self, bx: Box) -> float:
@@ -218,6 +237,8 @@ class Yard:
             x = self.box[xid]
             if x.rtask is not None and T[x.rtask].pick_start is None:
                 r = x.rtask                               # already planned by an outbound box higher up
+                if getattr(T[r], "b2b", False):           # v6: its pre-move clears this box too: now required
+                    T[r].b2b_locked = True
                 self._share(r, info, rel)
                 last = r
                 mine.append(r)
@@ -243,6 +264,11 @@ class Yard:
         if own is not None and T[own].pick_start is None:
             self._share(own, info, rel)
             mine = mine + [own]
+        elif self.b2b and tk.kind in ("GO", "LD"):
+            m = self._new_b2b(bx, tk, [last] if last else [], info, rel, truck_id, sea_id)
+            if m is not None:
+                tk.preds.append(m)
+                mine = mine + [m]
         if tk.kind == "LD":
             tk.rehandles = []
         self._register(tk, mine)
@@ -298,6 +324,95 @@ class Yard:
             sim.add_event(v)
         return rid
 
+    # ------------------------------------------------------------------ v6: bay-to-bay pre-moves
+    def _io_bay(self, bx: Box, src: tuple, io: float) -> int | None:
+        """Bay nearest the exchange ``io`` with a stack that fits (fewest new rehandles first), or None."""
+        leave = self._leave(bx)
+        best = None
+        for b in range(1, SLOTS + 1):
+            got = self._best_in_bay(b, leave, exclude=src)
+            if got is None:
+                continue
+            (bad, h, _r), _st = got
+            key = (bad, abs(b - io), h, b)
+            if best is None or key < best[0]:
+                best = (key, b)
+        return None if best is None else best[1]
+
+    def _new_b2b(self, bx: Box, tk, preds, info, rel, truck_id, sea_id) -> str | None:
+        sim, p = self.sim, self.sim.p
+        src = bx.stack
+        io = tk.l2                                       # GO: landside exchange, LD: seaside exchange
+        dst = self._io_bay(bx, src, io)
+        if dst is None or abs(src[0] - io) - abs(dst - io) < self.b2b_gain:
+            return None
+        rid = f"B{bx.id}"
+        base = make_task(rid, "R", src[0], p, to_bay=dst)
+        f1, f2 = _noise(sim.sc.seed, rid, self.sigma)
+        m = SimTask(rid, "R", base.l1, base.l2, base.lam1 * f1, base.lam2 * f2, base.lam1, base.lam2,
+                    release=rel, info=dict(info), preds=list(preds), cranes=(SEA, LAND),
+                    truck_id=truck_id, sea_id=sea_id)
+        m.box, m.b2b, m.b2b_locked, m.b2b_owner, m.b2b_skipped = bx.id, True, False, tk.id, False
+        m.b2b_from = src[0]
+        sim.tasks[rid] = m
+        bx.rtask = rid
+        bx.b2b = rid
+        self.b2b_open.append(rid)
+        self.b2b_ids.append(rid)
+        sim.add_event(rel)
+        for v in info.values():
+            sim.add_event(v)
+        return rid
+
+    def b2b_deadline(self, m) -> float:
+        """Latest end of a pre-move: the truck's (expected) block arrival, or the loading box's release."""
+        T = self.sim.tasks
+        own = T[m.b2b_owner]
+        if own.kind == "GO":
+            tr = self.sim.trucks[own.truck_id]
+            return tr.arrival if tr.arrival <= self.sim.t + EPS else tr.expected_arrival
+        return own.release
+
+    def b2b_ok(self, m, v) -> bool:
+        """Crane v may start task m now: not a pre-move, or one that is still worth it (else it is skipped)."""
+        if not getattr(m, "b2b", False) or m.b2b_locked:
+            return True
+        sim = self.sim
+        if sim.t + sim.travel(v, m.l1) + m.h_plan(sim.p) <= self.b2b_deadline(m) + EPS:
+            return True
+        self.skip(m.id)
+        return False
+
+    def skip(self, rid: str):
+        """Drop a pre-move nobody has started: the box stays, its job picks it where it is."""
+        sim = self.sim
+        m = sim.tasks[rid]
+        if m.dispatch is not None or m.b2b_locked:
+            return
+        m.dispatch = m.end = sim.t
+        m.b2b_skipped = True
+        bx = self.box[m.box]
+        if bx.rtask == rid:
+            bx.rtask = None
+        bx.b2b = None
+        sim.n_done += 1
+        if rid in self.b2b_open:
+            self.b2b_open.remove(rid)
+
+    def _b2b_expire(self):
+        T, t = self.sim.tasks, self.sim.t
+        for rid in list(self.b2b_open):
+            m = T[rid]
+            if m.dispatch is not None:
+                self.b2b_open.remove(rid)
+                continue
+            if m.b2b_locked:
+                continue
+            own = T[m.b2b_owner]
+            late = (self.sim.trucks[own.truck_id].arrival if own.kind == "GO" else own.release)
+            if t + EPS >= late:
+                self.skip(rid)
+
     # ------------------------------------------------------------------ crane hooks
     def on_pick(self, tk):
         """A crane starts to pick: the box leaves its stack (it must be on top)."""
@@ -320,7 +435,12 @@ class Yard:
         bx.stack = None
         if tk.kind == "R":
             bx.rtask = None
-            tk.l2 = float(self._dest_bay(bx, st, getattr(tk, "rtarget", None)))
+            if getattr(tk, "b2b", False):                 # v6: towards its exchange
+                bx.b2b = None
+                d = self._io_bay(bx, st, self.sim.tasks[tk.b2b_owner].l2)
+                tk.l2 = float(d if d is not None else self._dest_bay(bx, st))
+            else:
+                tk.l2 = float(self._dest_bay(bx, st, getattr(tk, "rtarget", None)))
 
     def on_drop(self, tk) -> bool:
         """The crane is at tk.l2 and about to drop. False: no stack fits here, tk.l2 now names another bay."""
@@ -367,4 +487,20 @@ class Yard:
         return {"go_n": len(go), "go_mean": sum(go) / len(go) if go else 0.0, "go_share": share(go),
                 "ld_n": len(ld), "ld_mean": sum(ld) / len(ld) if ld else 0.0, "ld_share": share(ld),
                 "n_wait": self.n_wait, "n_relocated_out": self.n_relocated_out, "n_redirect": self.n_redirect,
-                "fill_end": sum(heights) / (len(heights) * self.tiers)}
+                "fill_end": sum(heights) / (len(heights) * self.tiers), **self.b2b_stats()}
+
+    def b2b_stats(self) -> dict:
+        """v6: pre-moves created / done / skipped (all in the run), by crane, bays gained by the done ones."""
+        T = self.sim.tasks
+        ms = [T[i] for i in self.b2b_ids]
+        done = [m for m in ms if not m.b2b_skipped and m.end is not None]
+        out = {"b2b_n": len(ms), "b2b_done": len(done), "b2b_skipped": sum(m.b2b_skipped for m in ms),
+               "b2b_locked": sum(m.b2b_locked for m in ms)}
+        for kind in ("GO", "LD"):
+            d = [m for m in done if T[m.b2b_owner].kind == kind]
+            out[f"b2b_{kind.lower()}_n"] = sum(T[m.b2b_owner].kind == kind for m in ms)
+            out[f"b2b_{kind.lower()}_done"] = len(d)
+            out[f"b2b_{kind.lower()}_by_sea"] = sum(m.crane == SEA for m in d)
+            out[f"b2b_{kind.lower()}_gain"] = (sum(abs(m.l1 - T[m.b2b_owner].l2) - abs(m.l2 - T[m.b2b_owner].l2)
+                                                   for m in d) / len(d)) if d else 0.0
+        return out

@@ -14,6 +14,13 @@ Landside crane
   P3: as P1, but when no truck is waiting it first does the next rehandle of the truck that has passed
       the gate earliest and is still on its way, and only then background work. It decides again after
       every move.
+
+v6 (2026-12-02), bay-to-bay pre-moves (``yard b2b``), the same in every policy: a pre-move is optional work.
+  Seaside crane: in a gap (as background work, before it) it pre-moves the next loading boxes that are free on
+  top, if the move fits before the next seaside task must start; when a loading box is due, its pre-move is
+  dropped if not started (the rehandle time worked back from the window leaves it out).
+  Landside crane: P3 treats a pre-move like a rehandle of a truck on its way (only if it ends before the
+  truck's expected arrival); P1 learns of it at block arrival, when it is dropped (too late).
 """
 from __future__ import annotations
 
@@ -56,6 +63,17 @@ class Background:
         return None
 
 
+def opt_b2b(tk) -> bool:
+    """v6: an optional bay-to-bay pre-move."""
+    return bool(getattr(tk, "b2b", False)) and not tk.b2b_locked
+
+
+def b2b_ok(sim, tk, v) -> bool:
+    """v6: crane v may start tk now (a pre-move that would end too late is skipped here)."""
+    y = getattr(sim, "yard", None)
+    return y is None or y.b2b_ok(tk, v)
+
+
 def sea_preds(sim, tk, seen=None):
     """v5: seaside tasks not yet dispatched that tk waits for, directly or through rehandles."""
     seen = set() if seen is None else seen
@@ -93,7 +111,7 @@ def open_pred(sim, tk, v):
         deeper = open_pred(sim, qt, v)
         if deeper is not None:
             return deeper
-        if v in qt.cranes and sim.known(qt) and sim.preds_done(qt):
+        if v in qt.cranes and sim.known(qt) and sim.preds_done(qt) and b2b_ok(sim, qt, v):
             return q
     return None
 
@@ -123,7 +141,7 @@ class SeaFixedOrder:
         """Planned seconds for the loading box's rehandles not yet dispatched (each: move, then back)."""
         p = sim.p
         return sum(sim.tasks[r].h_plan(p) + abs(sim.tasks[r].l2 - tk.l1) * p.t_hat
-                   for r in tk.rehandles if sim.tasks[r].dispatch is None)
+                   for r in tk.rehandles if sim.tasks[r].dispatch is None and not opt_b2b(sim.tasks[r]))
 
     def due(self, sim, tk):
         """Time at which the crane must leave to have the box free and reach it by the release."""
@@ -136,6 +154,9 @@ class SeaFixedOrder:
         above: wait instead of standing at the LD, which nobody could then free)."""
         for r in tk.rehandles:
             rt = sim.tasks[r]
+            if rt.dispatch is None and opt_b2b(rt):
+                sim.yard.skip(r)                  # v6: due now: no time for the pre-move
+                continue
             if rt.dispatch is None:
                 return r if SEA in rt.cranes and sim.preds_done(rt) else None
         if getattr(sim, "yard", None) is not None:
@@ -157,7 +178,33 @@ class SeaFixedOrder:
                 return True
             done = sim.t + sim.travel(SEA, g.l1) + g.h_plan(p) + abs(g.l2 - tk.l1) * p.t_hat
             return done + self.rh_need(sim, tk) <= tk.release
+        m = self.b2b_gap(sim, fits)
+        if m is not None:
+            return m
         return self.bg.oldest(sim, fits)
+
+    SCAN_B2B = 30
+
+    def b2b_gap(self, sim, fits):
+        """v6: pre-move of the earliest coming loading box that is free on top, if it fits in the gap."""
+        y = getattr(sim, "yard", None)
+        if y is None or not y.b2b_open:
+            return None
+        T, order = sim.tasks, sim.sea_order
+        k = 0
+        for i in order[self.ptr:]:
+            tk = T[i]
+            if tk.dispatch is not None or tk.kind != "LD":
+                continue
+            k += 1
+            if k > self.SCAN_B2B:
+                break
+            for r in tk.rehandles:
+                rt = T[r]
+                if rt.dispatch is None and opt_b2b(rt) and SEA in rt.cranes and sim.known(rt) \
+                        and sim.preds_done(rt) and fits(rt) and b2b_ok(sim, rt, SEA):
+                    return r
+        return None
 
     def park(self, sim):
         tk = self.next(sim)
@@ -261,7 +308,7 @@ class P3(P1):
                 continue
             for rid in tr.rehandles:
                 tk = sim.tasks[rid]
-                if tk.dispatch is None and sim.known(tk) and sim.preds_done(tk):
+                if tk.dispatch is None and sim.known(tk) and sim.preds_done(tk) and b2b_ok(sim, tk, LAND):
                     return rid
         return None
 

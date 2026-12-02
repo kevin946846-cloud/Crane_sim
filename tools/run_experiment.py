@@ -39,8 +39,10 @@ def truck_rows(sim):
             "dwell": (tr.done - tr.arrival) if tr.done is not None else None,
             "wait": (tr.done - tr.arrival - service) if tr.done is not None else None,
             "n_go": sum(T[i].kind == "GO" for i in tr.tasks), "n_gi": sum(T[i].kind == "GI" for i in tr.tasks),
-            "n_rh": len(tr.rehandles), "rh_by_sea": sum(T[r].crane == 1 for r in tr.rehandles),
-            "rh_before_arrival": sum(T[r].end is not None and T[r].end <= tr.arrival for r in tr.rehandles),
+            "n_rh": len(rh := [r for r in tr.rehandles if not getattr(T[r], "b2b", False)]),
+            "rh_by_sea": sum(T[r].crane == 1 for r in rh),
+            "rh_before_arrival": sum(T[r].end is not None and T[r].end <= tr.arrival for r in rh),
+            "n_b2b": sum(getattr(T[r], "b2b", False) and not T[r].b2b_skipped for r in tr.rehandles),  # v6
         })
     return pd.DataFrame(rows)
 
@@ -72,9 +74,14 @@ def main():
                     help="part of the mean model: fix only these sources at their means (all three = --mean-model)")
     ap.add_argument("--yard", action="store_true",
                     help="v5: track the block's stacks; rehandles found at run time instead of drawn")
+    ap.add_argument("--b2b", action="store_true",
+                    help="v6 (needs --yard): bay-to-bay pre-moves of outbound boxes towards their exchange")
+    ap.add_argument("--b2b-gain", type=int, default=5, help="v6: least bays gained for a pre-move (base 5)")
     ap.add_argument("--yard-dest", choices=("nearest", "data"), default="data",
                     help="v5: rehandle destination = rule alone (nearest) or near a bay drawn from the data's shifts")
     a = ap.parse_args()
+    if a.b2b and not a.yard:
+        ap.error("--b2b needs --yard")
     fix = set(a.fix or ())
     out = Path(a.out)
     (out / "runs").mkdir(parents=True, exist_ok=True)
@@ -98,7 +105,8 @@ def main():
                            + (f"_sea{a.sea_scale:g}" if a.sea_scale != 1.0 else "")
                            + (f"_gorh{a.go_rh_scale:g}" if a.go_rh_scale != 1.0 else "")
                            + ("_yard" if a.yard else "")
-                           + ("-data" if a.yard and a.yard_dest == "data" else ""))
+                           + ("-data" if a.yard and a.yard_dest == "data" else "")
+                           + ((f"_b2b{a.b2b_gain}") if a.b2b else ""))
                     if (out / "runs" / f"{key}.json").exists():
                         continue
                     sc = sc or generate(s, load, bg_due_min=due, ld_rh_scale=a.ld_rh_scale,
@@ -106,7 +114,8 @@ def main():
                                         info_err_frac=a.info_err, mean_model=a.mean_model,
                                         sea_scale=a.sea_scale, go_rh_scale=a.go_rh_scale,
                                         fix_agv="agv" in fix, fix_travel="travel" in fix,
-                                        yard=({"dest": a.yard_dest} if a.yard else False))
+                                        yard=({"dest": a.yard_dest, "b2b": a.b2b, "b2b_min_gain": a.b2b_gain}
+                                              if a.yard else False))
                     t0 = time.time()
                     kw = {}
                     if name in ("P2", "P4", "P2L", "P4L"):
@@ -131,14 +140,16 @@ def main():
                              max_tasks=a.max_tasks if a.max_tasks is not None else 40,
                              info_lead=a.info_lead, info_err=a.info_err if a.info_lead is not None else None,
                              model=config.MODEL_VERSION, run_s=round(time.time() - t0, 2), yard=a.yard,
-                             yard_dest=a.yard_dest if a.yard else None)
+                             yard_dest=a.yard_dest if a.yard else None, b2b=a.b2b,
+                             b2b_gain=a.b2b_gain if a.b2b else None)
                     if sim.yard is not None:
                         ys = sim.yard.stats()
                         m["yard"] = ys
                         f.update(yard_go_rh_mean=ys["go_mean"], yard_go_rh0=ys["go_share"].get("0", 0.0),
                                  yard_ld_rh_mean=ys["ld_mean"], yard_ld_rh0=ys["ld_share"].get("0", 0.0),
                                  yard_n_wait=ys["n_wait"], yard_n_relocated_out=ys["n_relocated_out"],
-                                 yard_n_redirect=ys["n_redirect"], yard_fill_end=ys["fill_end"])
+                                 yard_n_redirect=ys["n_redirect"], yard_fill_end=ys["fill_end"],
+                                 **{k: v for k, v in ys.items() if k.startswith("b2b_")})
                     tr = truck_rows(sim)
                     tr.insert(0, "key", key)
                     tr.to_csv(out / "trucks" / f"{key}.csv.gz", index=False)

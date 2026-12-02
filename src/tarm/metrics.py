@@ -93,7 +93,8 @@ def summarize(sim) -> dict:
                     "empty_bays": c.bays["empty"], "loaded_bays": c.bays["loaded"],
                     "tasks": {k: sum(tk.kind == k for tk in done_here) for k in ("DS", "LD", "GI", "GO", "R")}}
     out["cranes"] = cr
-    rh = [tk for tk in T.values() if tk.kind == "R" and tk.truck_id is not None
+    # v6: bay-to-bay pre-moves are not rehandles (counted in the yard statistics)
+    rh = [tk for tk in T.values() if tk.kind == "R" and tk.truck_id is not None and not getattr(tk, "b2b", False)
           and w0 <= sim.trucks[tk.truck_id].arrival < w1]
     out["rehandles"] = {
         "n": len(rh),
@@ -102,17 +103,20 @@ def summarize(sim) -> dict:
     }
     # rehandles on top of loading boxes (LD in the window): who did them, how early, and the QC stops of
     # loading boxes that had rehandles
-    ldrh = [tk for tk in T.values() if tk.kind == "R" and tk.sea_id is not None and tk.sea_id in {x.id for x in sea}]
-    ld_with = [tk for tk in sea if tk.kind == "LD" and tk.rehandles]
-    lead = [T[tk.rehandles[-1]].end and (tk.pick_start - T[tk.rehandles[-1]].end) for tk in ld_with
-            if tk.pick_start is not None and T[tk.rehandles[-1]].end is not None]
+    def rhs(tk):
+        return [r for r in tk.rehandles if not getattr(T[r], "b2b", False)]
+    ldrh = [tk for tk in T.values() if tk.kind == "R" and tk.sea_id is not None and tk.sea_id in {x.id for x in sea}
+            and not getattr(tk, "b2b", False)]
+    ld_with = [tk for tk in sea if tk.kind == "LD" and rhs(tk)]
+    lead = [T[rhs(tk)[-1]].end and (tk.pick_start - T[rhs(tk)[-1]].end) for tk in ld_with
+            if tk.pick_start is not None and T[rhs(tk)[-1]].end is not None]
     out["ld_rehandles"] = {
         "n": len(ldrh), "ld_with": len(ld_with),
         "by_land_yc": sum(tk.crane == LAND for tk in ldrh),
-        "done_by_window": sum(T[tk.rehandles[-1]].end is not None and T[tk.rehandles[-1]].end <= tk.a + 1e-6
+        "done_by_window": sum(T[rhs(tk)[-1]].end is not None and T[rhs(tk)[-1]].end <= tk.a + 1e-6
                               for tk in ld_with),
         "lead_s": _stats(lead),
-        "stop_s": float(sum(x[2] for x in stops if x[4] == "LD" and T[x[3]].rehandles)),
+        "stop_s": float(sum(x[2] for x in stops if x[4] == "LD" and rhs(T[x[3]]))),
         "late_n": sum(tk.pick_start is not None and tk.pick_start > tk.b + 1e-6 for tk in ld_with),
     }
     bg = {}
