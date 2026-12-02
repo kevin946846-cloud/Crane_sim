@@ -8,7 +8,7 @@
 >
 > ```bash
 > python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
-> pip install -e ".[dev,analysis]"
+> pip install -e ".[dev,analysis]"                     # 또는 pip install -r requirements.txt
 > pytest -q                                              # 테스트 (몇 분)
 > python tools/run_experiment.py --policies P1 P4 --loads 0.9 --seeds 1 --out results/try
 > ```
