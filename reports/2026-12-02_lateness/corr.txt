@@ -1,0 +1,1 @@
+corr(sea_late_sum_min, qc_stop_min) over 540 runs = 0.9945
