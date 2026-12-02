@@ -9,7 +9,7 @@ python tools/run_experiment.py --policies P1 P3 P2L P2 P4L P4 --loads 0.75 0.9 1
 python tools/analyze_final.py results/main30_late reports/2026-12-03_final
 ```
 
-- 코드: v4 브랜치(태그 `submit-2026-12-07`), 기본 설정 그대로. 정책 6개 × 부하 3개 × seed 30 = 540회. 롤링 정책은 실행 하나에 약 20~80초라 전체는 PC에 따라 몇 시간 걸린다.
+- 코드: v4 브랜치(제출 zip의 `VERSION.txt`에 커밋), 기본 설정 그대로. 정책 6개 × 부하 3개 × seed 30 = 540회. 롤링 정책은 실행 하나에 약 20~80초라 전체는 PC에 따라 몇 시간 걸린다.
 - 그림: `python deck/figs_final.py reports/2026-12-03_final/deck_data.json <폴더>`(3-1, 3-2, 3-4), `python deck/f6_late_repro.py reports/2026-12-03_final/paired.csv <파일>`(3-3).
 - UI: `python tools/export_ui_inputs.py` 다음 `python tools/export_ui_results.py results/main30_late reports/2026-12-03_final`.
 - 점검(`checks.txt`): 540회 모두 끝까지 돌았고 크레인 최소 간격 3베이를 지켰다. 트럭 기록으로 다시 계산한 평균 체류와 실행 요약값의 차이는 최대 6e-14분이다. 롤링 계획이 최적해로 끝난 비율은 정책·부하별 평균 98.7~99.6%다.

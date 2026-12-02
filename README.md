@@ -48,7 +48,7 @@
 >
 > 롤링 정책은 풀이 시간 한도(1초 개선 없으면 정지, 한도 10초)가 있어 PC 속도에 따라 일부 실행이 조금 달라질 수 있다. 차이는 신뢰구간 안이다.
 >
-> **환경**: Python 3.10 이상, 의존성은 `pyproject.toml`(ortools, numpy, pandas, scipy, pyarrow, matplotlib, pytest). 새 가상환경에서 설치 → 테스트 60개 통과 → seed 1 실행 결과가 저장 기록과 소수점까지 같음을 2026-12-03에 확인했다. 제출 버전은 v4 브랜치 태그 `submit-2026-12-07`이고, zip 안 `VERSION.txt`에 커밋이 적혀 있다.
+> **환경**: Python 3.10 이상, 의존성은 `pyproject.toml`(ortools, numpy, pandas, scipy, pyarrow, matplotlib, pytest). 새 가상환경에서 설치 → 테스트 60개 통과 → seed 1 실행 결과가 저장 기록과 소수점까지 같음을 2026-12-03에 확인했다. 제출 버전은 zip 안 `VERSION.txt`에 적힌 v4 브랜치 커밋이다.
 >
 > 아래는 개발 기록이다. v1~v3 결과도 남아 있으므로, 최신 숫자는 위 표의 결과 폴더를 기준으로 본다. Codespaces 배지는 팀 저장소 권한이 있어야 열린다.
 
