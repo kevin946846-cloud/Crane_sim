@@ -6,6 +6,8 @@
   `python deck/figs_final.py reports/2026-12-03_final/deck_data.json <출력 폴더>`
 - `f6_late_repro.py`: 3-3(해측 정시성) 그림.
   `python deck/f6_late_repro.py reports/2026-12-03_final/paired.csv <출력 파일>`
+- `fig_capacity_final.py`: 3-5 오른쪽(처리 용량 곡선, seed 30).
+  `python deck/fig_capacity_final.py reports/2026-12-03_capacity30 <출력 파일>`
 - `notes_v1.json`: 최종 PPT의 발표자 노트(슬라이드 순서대로).
 
 두 스크립트 모두 상대 경로만 쓴다. 한글 글꼴은 Noto Sans CJK가 있으면 그것을 쓴다(없으면 시스템 기본 글꼴로 그려지고 숫자는 같다).
