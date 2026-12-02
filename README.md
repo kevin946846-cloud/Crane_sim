@@ -25,6 +25,11 @@
 > | 3-4 | 평균 모형과 변동 모형 | `reports/2026-11-19_variability_sources/`, `reports/2026-11-18_mean_model/` |
 > | 3-5 | 리로케이션 양 민감도, 처리 용량 | `reports/2026-11-19_sensitivity_night/`, `reports/2026-11-18_capacity/` |
 > | 예비 | 롤링 앞 구간 60분, ρ 문턱 | `reports/2026-11-26_horizon/`, `reports/2026-12-01_rho_threshold/` |
+> | 예비 5 | 입력분포, 웜업 4시간 | `reports/2026-11-18_input_validation/`, `reports/2026-12-02_warmup/` |
+> | 예비 6 | 적재 상태 추적(v5) | `extensions_v6/reports/2026-12-01_v5_main30/` |
+> | 예비 7 | B to B, I/O 쪽 미리 옮기기(v6) | `extensions_v6/reports/2026-12-02_v6_b2b/` |
+>
+> `extensions_v6/`는 제출 zip에만 있는 폴더로, GitHub `v6` 브랜치의 코드와 보고서다. v5 적재 추적은 `--yard`, v6 B to B는 `--yard --b2b`로 켠다. 따로 설치해서 돌린다(`cd extensions_v6 && pip install -e ".[dev,analysis]"`, 설명은 `extensions_v6/docs/v5_yard.md`, `docs/v6_b2b.md`).
 >
 > **용어와 지표**
 >

@@ -1,3 +1,3 @@
-policy,load,mean_main,mean_sunday_start,diff,ci95_half
-P1,1.0,109.184,75.198,-33.986,51.496
-P4,1.0,45.26,37.577,-7.683,17.006
+policy,load,window_main,window_sunday,diff,ci95_half,share_trucks_identical
+P1,1.0,109.1836,108.3952,-0.7883,6.3015,0.7201
+P4,1.0,45.2596,44.2312,-1.0284,2.803,0.7877
