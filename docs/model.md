@@ -4,7 +4,7 @@
 
 > Shin, W.-J. & Kim, H.-J. (2026). Advances in multi-crane scheduling: Extended non-interference modeling and temporal-constraint-based valid inequalities. *European Journal of Operational Research*, 331(1), 35–47. https://doi.org/10.1016/j.ejor.2025.10.032
 >
-> 이 문서의 식 · 정의 번호는 투고본(EJOR-D-25-01841, 2025년 6월) 기준이다. 모형 이름(ETD, MP-ETD, MP-ETD+)과 구조는 출판본과 같다(출판본을 인용해 같은 모형을 다시 적은 Shin, Yoon & Kim (2026), *Flexible Services and Manufacturing Journal*, https://doi.org/10.1007/s10696-026-09691-4 부록 B로 확인).
+> 이 문서의 식 · 정의 번호는 우리가 붙인 것이라 원 논문의 번호와 다를 수 있다. 모형 이름(ETD, MP-ETD, MP-ETD+)과 구조는 출판본을 따른다(출판본을 인용해 같은 모형을 다시 적은 Shin, Yoon & Kim (2026), *Flexible Services and Manufacturing Journal*, https://doi.org/10.1007/s10696-026-09691-4 부록 B로 확인).
 
 용어: 리로케이션(반출·적하) = 예전 '리핸들', 해측 마감 = 시간창 [aᵢ, bᵢ]의 끝 bᵢ(2026-11-17 문헌 용어로 통일, 코드 이름은 그대로).
 
