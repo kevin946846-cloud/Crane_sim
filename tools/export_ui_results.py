@@ -42,7 +42,7 @@ def main():
             continue
         r = json.load(open(f, encoding="utf-8"))["flat"]
         rows.append({k: r.get(k) for k in ["policy", "seed", "load", "dwell_mean_min", "util_sea", "util_land",
-                                            "rh_by_sea", "ldrh_by_land", "sea_late_n"] + extra})
+                                            "rh_by_sea", "ldrh_by_land", "sea_late_n", "sea_late_sum_min"] + extra})
     df = pd.DataFrame(rows).drop_duplicates(["policy", "seed", "load"])
     df["load"] = df.load.astype(float).round(2)
     out = {}
@@ -88,6 +88,9 @@ def main():
             "go_share": f"{p4.rh_by_sea.sum() / p4.rh_n.sum():.1%}", "ld_share": f"{p4.ldrh_by_land.sum() / p4.ldrh_n.sum():.1%}",
             "qc_p1": m.loc["P1", "qc_stop_min"], "qc_p4": m.loc["P4", "qc_stop_min"],
             "late_d": pq("P4", "P1", "sea_late_n")["mean"],
+            "late_p1": m.loc["P1", "sea_late_sum_min"], "late_p4": m.loc["P4", "sea_late_sum_min"],
+            "late_diff": int(round(pq("P4", "P1", "sea_late_sum_min")["mean"])),
+            "late_p": f"{pq('P4', 'P1', 'sea_late_sum_min').p_holm:.3f}",
             "util_p4": f"해 {100 * m.loc['P4', 'util_sea']:.1f} / 육 {100 * m.loc['P4', 'util_land']:.1f}%",
             "by_kind": by_kind}
 
@@ -117,14 +120,38 @@ def main():
         for s in range(1, 31):
             t = pd.read_csv(src / "trucks" / f"{pol}_s{s}_L0.9_d60.csv.gz")
             t = t[(t.arrival >= WARMUP_S) & (t.arrival < WARMUP_S + MEASURE_S)]
-            over.append((t.dwell / 60 > 60).mean())
+            over.append((t.dwell / 60 > 60).mean())  # share of trucks over 60 min
         dw = [df[(df.policy == pol) & (df.load == L)].dwell_mean_min.mean() for L in (0.75, 0.9, 1.0)]
-        qcm = df[(df.policy == pol) & (df.load == 0.9)].qc_stop_min.mean()
+        qcm = df[(df.policy == pol) & (df.load == 0.9)].sea_late_sum_min.mean()
         pol_rows.append(f"    ['{pol}','{desc[pol]}',{dw[0]:.1f},{dw[1]:.1f},{dw[2]:.1f},'{100 * np.mean(over):.1f}%','{qcm:.1f}']")
     pol_block = "  const polRows = [\n" + ",\n".join(pol_rows) + "\n  ];"
+    # policy cards: load 1.0 dwell, relocation shares, QC stop and the part caused by loading relocations
+    cards = {}
+    for pol in ("P1", "P2", "P3", "P4"):
+        g = df[(df.policy == pol) & (df.load == 1.0)]
+        cards[pol] = {"dwell10": round(g.dwell_mean_min.mean(), 1),
+                      "goShare": f"{(g.rh_by_sea.sum() / g.rh_n.sum() if g.rh_n.sum() else 0):.1%}",
+                      "ldShare": f"{(g.ldrh_by_land.sum() / g.ldrh_n.sum() if g.ldrh_n.sum() else 0):.1%}",
+                      "ldrhQc": round(g.ldrh_stop_min.mean(), 1), "qc10": round(g.qc_stop_min.mean(), 1)}
+    # 3-4 mean vs variable model rows (dwell P1, dwell P4, lateness P1, lateness P4), from variability.csv
+    vr = pd.read_csv(rep / "variability.csv")
+    def cell(model, pol, meas):
+        r = vr[(vr.model == model) & (vr.policy == pol) & (vr.measure == meas)].iloc[0]
+        return f"[{r['mean']:.1f},{r['hw']:.1f}]"
+    names = [("handling", "작업시간 흔들림만 끔"), ("agv", "AGV 도착만 고정"), ("travel", "게이트 주행만 고정"),
+             ("mean", "평균 모형 (셋 다 고정)")]
+    var_rows = ",\n".join(f"      ['{lab}', {cell(k, 'P1', 'dwell_mean_min')}, {cell(k, 'P4', 'dwell_mean_min')}, "
+                           f"{cell(k, 'P1', 'sea_late_sum_min')}, {cell(k, 'P4', 'sea_late_sum_min')}]" for k, lab in names)
     index = ROOT / "ui" / "index.html"
     html = index.read_text(encoding="utf-8")
-    new, n = re.subn(r"const V4_LOADS = \{.*?\n\};", lambda _: block, html, count=1, flags=re.S)
+    for pol, c in cards.items():
+        html, n = re.subn(rf"(  {pol}: \{{ title: .*?)dwell10: [\d.]+, goShare: '[\d.]+%', ldShare: '[\d.]+%', ldrhQc: [\d.]+, qc10: [\d.]+ \}}",
+                          lambda mm: mm.group(1) + f"dwell10: {c['dwell10']}, goShare: '{c['goShare']}', ldShare: '{c['ldShare']}', ldrhQc: {c['ldrhQc']}, qc10: {c['qc10']} }}", html, count=1)
+        assert n == 1, pol
+    html, n = re.subn(r"(  \} else if \(resSubTab === 'var'\) \{\n    const rows = \[\n).*?(\n    \];)", lambda mm: mm.group(1) + var_rows + mm.group(2), html, count=1, flags=re.S)
+    assert n == 1
+    html_in = html
+    new, n = re.subn(r"const V4_LOADS = \{.*?\n\};", lambda _: block, html_in, count=1, flags=re.S)
     assert n == 1
     new, n = re.subn(r"  const polRows = \[.*?\n  \];", lambda _: pol_block, new, count=1, flags=re.S)
     assert n == 1

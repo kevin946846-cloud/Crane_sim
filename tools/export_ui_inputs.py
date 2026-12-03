@@ -105,7 +105,8 @@ def load_outcomes() -> dict:
         for f in glob.glob(str(ROOT / d / "P[14]_s*_L*_d60.json")):
             fl = json.load(open(f))["flat"]
             out[f"{fl['seed']}|{fl['load']}|{fl['policy']}"] = {
-                "dwell": round(float(fl["dwell_mean_min"]), 1), "qc": round(float(fl["qc_stop_min"]), 1)}
+                "dwell": round(float(fl["dwell_mean_min"]), 1), "qc": round(float(fl["qc_stop_min"]), 1),
+                "late": round(float(fl["sea_late_sum_min"]))}
     return out
 
 
