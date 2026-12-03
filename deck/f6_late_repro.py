@@ -15,7 +15,7 @@ pr = pd.read_csv(sys.argv[1]); OUT = sys.argv[2]
 def pick(a, b, L):
     r = pr[(pr.a == a) & (pr.b == b) & (pr.load == L) & (pr.measure == "sea_late_sum_min")].iloc[0]
     return -float(r["mean"]), float(r["hw"])
-QCOMP = [("전체 P4 − P1", "P4", "P1", "#8A929B"), ("롤링 계획", "P2L", "P1", ROLL), ("리로케이션 분담", "P2", "P2L", SHARE), ("게이트 정보", "P4", "P2", INFO)]
+QCOMP = [("전체 (P1 − P4)", "P4", "P1", "#8A929B"), ("롤링 계획", "P2L", "P1", ROLL), ("리로케이션 분담", "P2", "P2L", SHARE), ("게이트 정보", "P4", "P2", INFO)]
 fig, ax = plt.subplots(figsize=(7.3, 4.25))
 fig.subplots_adjust(left=0.1, right=0.985, top=0.86, bottom=0.15)
 for s in ("top", "right"): ax.spines[s].set_visible(False)
