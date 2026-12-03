@@ -1,20 +1,20 @@
 # team-internal: not part of the submitted archive
 docs/role_guide.md export-ignore
 # reports also kept in the main (v4) folder of the submission: not duplicated in extensions_v6/
-reports/2026-11-12_main/** export-ignore
-reports/2026-11-13_qc_feedback/** export-ignore
-reports/2026-11-17_ld_rehandle/** export-ignore
-reports/2026-11-17_v4_sensitivity/** export-ignore
-reports/2026-11-18_capacity/** export-ignore
-reports/2026-11-18_input_validation/** export-ignore
-reports/2026-11-18_main30/** export-ignore
-reports/2026-11-18_mean_model/** export-ignore
-reports/2026-11-18_space_time/** export-ignore
-reports/2026-11-18_v4_rolling/** export-ignore
-reports/2026-11-18_verification/** export-ignore
-reports/2026-11-19_sensitivity_night/** export-ignore
-reports/2026-11-19_stats_extra/** export-ignore
-reports/2026-11-19_variability_sources/** export-ignore
-reports/2026-11-23_agv_events/** export-ignore
-reports/2026-11-23_replay_sample/** export-ignore
-reports/2026-11-26_horizon/** export-ignore
+reports/2026-11-12_main export-ignore
+reports/2026-11-13_qc_feedback export-ignore
+reports/2026-11-17_ld_rehandle export-ignore
+reports/2026-11-17_v4_sensitivity export-ignore
+reports/2026-11-18_capacity export-ignore
+reports/2026-11-18_input_validation export-ignore
+reports/2026-11-18_main30 export-ignore
+reports/2026-11-18_mean_model export-ignore
+reports/2026-11-18_space_time export-ignore
+reports/2026-11-18_v4_rolling export-ignore
+reports/2026-11-18_verification export-ignore
+reports/2026-11-19_sensitivity_night export-ignore
+reports/2026-11-19_stats_extra export-ignore
+reports/2026-11-19_variability_sources export-ignore
+reports/2026-11-23_agv_events export-ignore
+reports/2026-11-23_replay_sample export-ignore
+reports/2026-11-26_horizon export-ignore
