@@ -11,5 +11,5 @@
 - 3-5 왼쪽(분담 효과의 리로케이션 양 민감도, seed 30): `python tools/analyze_sens30.py results/main30_late results/sens30 reports/2026-12-03_sens30 <출력 파일>`
 - `notes_v1.json`: 최종 PPT의 발표자 노트(슬라이드 순서대로).
 
-두 스크립트 모두 상대 경로만 쓴다. 한글 글꼴은 Noto Sans CJK가 있으면 그것을 쓴다(없으면 시스템 기본 글꼴로 그려지고 숫자는 같다).
+그림 스크립트는 모두 상대 경로만 쓴다. 한글 글꼴은 Noto Sans CJK가 있으면 그것을 쓴다(없으면 시스템 기본 글꼴로 그려지고 숫자는 같다).
 초안 단계의 빌드 스크립트(pptxgenjs, 초안 그림)는 작업 환경 경로에 묶여 있어 제출본에서 뺐다. 기록은 git 이력에 있다.
