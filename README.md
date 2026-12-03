@@ -28,7 +28,7 @@
 > | 예비 6 | 적재 상태 추적(v5) | `extensions_v6/reports/2026-12-01_v5_main30/` |
 > | 예비 7 | B to B, I/O 쪽 미리 옮기기(v6) | `extensions_v6/reports/2026-12-02_v6_b2b/` |
 > | 4-1, 4-2, 예비 11 | 결론, 결과의 신뢰 범위, 통계 요약표 | `reports/2026-12-03_final/`, `reports/2026-12-03_capacity30/` |
-> | 예비 9, 10 | 선행연구 비교표, 입력·가정 근거표 | `reports/2026-11-18_input_validation/`, `reports/2026-11-19_sensitivity_night/` |
+> | 예비 9, 10, 12 | 선행연구 비교표, 입력·가정 근거표, 수업 안내의 다섯 질문에 대한 답 | `reports/2026-11-18_input_validation/`, `reports/2026-11-19_sensitivity_night/` |
 >
 > **버전의 역할**
 >
