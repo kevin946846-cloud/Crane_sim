@@ -192,5 +192,5 @@ P4는 세 부하 모두 seed 10개 전부에서 P1보다 짧았다. P1과 P3는 
 
 - 코드와 결과 표: [kevin946846-cloud/Crane_sim](https://github.com/kevin946846-cloud/Crane_sim), 결과는 `reports/2026-11-12_main/`(v1: 실행별 지표, 짝지은 차이, 민감도, 웜업 확인), v2(QC 되먹임)는 reports/2026-11-13_qc_feedback/
 - 설계 문서: [트윈 ARMG 블록 반출 리로케이션 스케줄링: 수리모형·엔진 설계](https://claude.ai/artifact/JRDBDmfJG6TDBshKDimFkN)
-- 수리모형 근거: Shin & Kim, "Advances in Multi-Crane Scheduling: Extended Non-Interference Modeling and Temporal-Constraint-Based Valid Inequalities"(EJOR 투고본, MP-ETD/MP-ETD+)
+- 수리모형 근거: Shin & Kim, "Advances in Multi-Crane Scheduling: Extended Non-Interference Modeling and Temporal-Constraint-Based Valid Inequalities"(European Journal of Operational Research 331(1), 35–47, 2026, MP-ETD/MP-ETD+)
 - 재현: `python tools/run_experiment.py --bg-due 60 30 120 --out results/main`, `python tools/analyze.py results/main`, `python tools/warmup_check.py results/main`

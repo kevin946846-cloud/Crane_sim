@@ -2,7 +2,7 @@
 
 5팀(김민수·배서현·배준호) 공유용 문서다. 이 파일 하나만 읽어도 지금 어디까지 왔고, 무엇을 이어서 하면 되는지 알 수 있게 썼다. 새 결과가 나오면 맨 위 "지금 상태"와 "후속 작업"을 고친다.
 
-- 처음 보는 사람은 [`docs/basics.md`](basics.md)(배경지식)부터, 역할별 할 일은 [`docs/role_guide.md`](role_guide.md)에 정리했다(11/23).
+- 처음 보는 사람은 [`docs/basics.md`](basics.md)(배경지식)부터 읽는다.
 - 모든 수치는 가상 데이터·가상 모수로 돌린 시뮬레이션 결과다. 실제 터미널 성능으로 해석하지 않는다.
 - 원본 운영 데이터와 원본에서 바로 나온 숫자는 이 저장소와 팀 문서에 쓰지 않는다(데이터 원칙은 README 끝).
 
@@ -196,5 +196,5 @@ python tools/run_experiment.py --out results/try --policies P1 P4 --loads 0.9 --
   - 5. 발표 자료 준비
   - 6. 선행연구 정리
   - 7. 해측 피크·리로케이션 양 민감도 (11/19)
-- 수리모형 원 논문: Shin & Kim, "Advances in Multi-Crane Scheduling: Extended Non-Interference Modeling and Temporal-Constraint-Based Valid Inequalities" (EJOR 투고본, 미출간이라 외부 공유 금지)
+- 수리모형 원 논문: Shin & Kim, "Advances in Multi-Crane Scheduling: Extended Non-Interference Modeling and Temporal-Constraint-Based Valid Inequalities" (European Journal of Operational Research 331(1), 35–47, 2026)
 - 수업 안내: term-project-guide (발표에서 다룰 것, 예상 질문, 검증 요구)
