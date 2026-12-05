@@ -30,7 +30,7 @@ plt.rcParams.update({"font.family": "Noto Sans CJK JP", "font.size": 11, "axes.u
 INK, MUTE, GRID = "#1F2A37", "#6B7480", "#E4E6EA"
 RULE, MILP = "#9AA1A9", "#2A5FA8"
 COL = {"P1": RULE, "P1S": "#5E6670", "P2L": "#8FB0DA", "P2": MILP}
-NAME = {"P1": "현행 규칙", "P1S": "규칙 + 분담", "P2L": "MILP", "P2": "MILP + 분담"}
+NAME = {"P1": "현행", "P1S": "분담", "P2L": "계획", "P2": "계획 + 분담"}
 
 
 def style(ax, grid="y"):
@@ -51,7 +51,7 @@ def fig_dwell(df, out):
     fig, axes = plt.subplots(1, 3, figsize=(7.4, 3.6), sharey=False)
     for ax, L in zip(axes, LOADS):
         d = df[df.load == L]
-        for (a, b), c, lab in ((("P1", "P1S"), RULE, "규칙"), (("P2L", "P2"), MILP, "MILP 시퀀싱")):
+        for (a, b), c, lab in ((("P1", "P1S"), RULE, "국소 규칙"), (("P2L", "P2"), MILP, "60분 계획 (MILP)")):
             ms, hs = zip(*[ci(d[d.policy == p].dwell_mean_min) for p in (a, b)])
             ax.errorbar([0, 1], ms, yerr=hs, color=c, lw=2.2, marker="o", ms=7, capsize=3, label=lab)
             for x, m, p in zip((0, 1), ms, (a, b)):
@@ -89,7 +89,7 @@ def fig_sea(df, out):
     ax.axvline(0, color=INK, lw=0.9)
     ax.set_yticks([0, 1, 2], [NAME[p] for p in ("P1S", "P2L", "P2")])
     ax.invert_yaxis()
-    ax.set_xlabel("현행 규칙 대비 정시성 위반 변화 (분/48h, 음수 = 줄어듦)")
+    ax.set_xlabel("현행 대비 정시성 위반 변화 (분/48h, 음수 = 줄어듦)")
     style(ax, "x")
     leg = ax.legend(frameon=False, fontsize=9, loc="lower right")
     for h in leg.legend_handles:
@@ -135,7 +135,7 @@ def fig_use(sens, curve, out):
     fig, axes = plt.subplots(1, 2, figsize=(7.6, 3.4), gridspec_kw=dict(width_ratios=[1, 1.25]))
     ax = axes[0]
     xs = [0.5, 1.0, 1.4]
-    for eff, c, lab in (("share_rule", "#5E6670", "규칙 위에서 분담"), ("share_milp", MILP, "MILP 위에서 분담")):
+    for eff, c, lab in (("share_rule", "#5E6670", "규칙 위에서 분담"), ("share_milp", MILP, "계획 위에서 분담")):
         ms, hs = [], []
         for g in ("gorh0.5", "base", "gorh1.4"):
             r = sens[(sens.scale == g) & (sens.load == 0.9) & (sens.effect == eff)]
@@ -160,7 +160,7 @@ def fig_use(sens, curve, out):
     ax.text(0.755, target + 4, f"현행 서비스 수준 {target:.1f}분", color="#C0392B", fontsize=9)
     ax.set_xlabel("부하 (트럭 물량 배수)")
     ax.set_ylabel("트럭 평균 체류 (분)")
-    ax.set_ylim(0, 160)
+    ax.set_ylim(0, 260)
     ax.legend(frameon=False, fontsize=8.5, loc="upper left")
     style(ax)
     fig.tight_layout(w_pad=1.6)
