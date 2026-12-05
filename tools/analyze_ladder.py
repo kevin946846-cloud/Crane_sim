@@ -127,7 +127,7 @@ def main():
     mm = load([lad], "mean")
     var = df[df.load == 1.0]
     mrows = []
-    for p in POL:
+    for p in ("P1", "P1S", "P2"):          # P2L mean-model runs were stopped early (7 seeds): not used
         x = mm[mm.policy == p].set_index("seed")
         y = var[var.policy == p].set_index("seed")
         idx = x.index.intersection(y.index)
@@ -143,7 +143,7 @@ def main():
     # effects under mean vs variable model (P2 - P1 etc.)
     me = []
     for tag, frame in (("variable", var), ("mean", mm)):
-        for name, a, b in EFFECTS:
+        for name, a, b in [x for x in EFFECTS if "P2L" not in x]:
             for m in ["dwell_mean_min", "sea_late_sum_min"]:
                 r = paired(frame, a, b, m, 1.0)
                 me.append(dict(model=tag, effect=name, measure=m, **r))
