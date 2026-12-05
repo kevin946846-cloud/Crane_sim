@@ -208,3 +208,84 @@ class P3(P1):
     def truck_work(self, sim):
         tid = self.land.select(sim)
         return tid if tid is not None else self.pre_rehandle(sim)
+
+
+class P1S(P1):
+    """P1 plus rule-based sharing (no optimisation, case 1 information).
+
+    Seaside crane: its own seaside task when due (as P1); otherwise the next rehandle of the
+    earliest-arrived waiting truck behind the one the landside crane is serving, if it fits before the next seaside
+    task must start (same test as background work); otherwise background work.
+    Landside crane: overdue background, trucks first come first served (as P1); when no truck task can
+    start, the next rehandle of a loading box in the seaside order whose window opens within the next
+    hour; then background work.
+    """
+    name, case = "P1S", 1
+    LD_AHEAD_S = 3600.0
+
+    def __init__(self):
+        super().__init__()
+        self.tptr = 0
+
+    def reset(self, sim):
+        super().reset(sim)
+        self.tptr = 0
+
+    def _fits_sea(self, sim, g):
+        tk = self.sea.next(sim)
+        if tk is None:
+            return True
+        p = sim.p
+        done = sim.t + sim.travel(SEA, g.l1) + g.h_plan(p) + abs(g.l2 - tk.l1) * p.t_hat
+        return done + self.sea.rh_need(sim, tk) <= tk.release
+
+    def help_trucks(self, sim):
+        lst = sim.trucks_by_arrival
+        while self.tptr < len(lst) and not sim.remaining(lst[self.tptr]):
+            self.tptr += 1
+        head = self.land.head(sim)               # the truck the landside crane is serving: leave it alone
+        for tr in lst[self.tptr:]:
+            if tr.arrival > sim.t + 1e-9:
+                return None
+            if tr is head:
+                continue
+            for rid in tr.rehandles:
+                rt = sim.tasks[rid]
+                if rt.dispatch is not None:
+                    continue
+                if SEA in rt.cranes and sim.preds_done(rt) and self._fits_sea(sim, rt):
+                    return rid
+                break                              # next rehandle of this truck not startable: next truck
+        return None
+
+    def help_loading(self, sim):
+        order, horizon = sim.sea_order, sim.t + self.LD_AHEAD_S
+        for sid in order[self.sea.ptr:]:
+            tk = sim.tasks[sid]
+            if tk.dispatch is not None or not tk.rehandles:
+                continue
+            if tk.release > horizon:
+                return None
+            for r in tk.rehandles:
+                rt = sim.tasks[r]
+                if rt.dispatch is not None:
+                    continue
+                if LAND in rt.cranes and sim.preds_done(rt):
+                    return r
+                break
+        return None
+
+    def select(self, sim, v):
+        if v == SEA:
+            tk = self.sea.next(sim)
+            if tk is not None and sim.t + 1e-9 >= self.sea.due(sim, tk):
+                return self.sea.job(sim, tk)
+            tid = self.help_trucks(sim)
+            if tid is not None:
+                return tid
+            return self.sea.bg.oldest(sim, lambda g: self._fits_sea(sim, g))
+        for rule in (self.land_bg.overdue, self.truck_work, self.help_loading, self.land_bg.oldest):
+            tid = rule(sim)
+            if tid is not None:
+                return tid
+        return None
