@@ -77,7 +77,7 @@ def fig_sea(df, out):
             r = paired(df, p, "P1", "sea_late_sum_min", L)
             rows.append((p, L, r["mean"], r["hw"], r["p"]))
     adj = holm([r[4] for r in rows])
-    fig, ax = plt.subplots(figsize=(5.6, 3.6))
+    fig, ax = plt.subplots(figsize=(7.4, 3.5))
     off = {0.75: -0.22, 0.9: 0.0, 1.0: 0.22}
     mk = {0.75: "o", 0.9: "s", 1.0: "D"}
     for k, ((p, L, m, h, _), q) in enumerate(zip(rows, adj)):
