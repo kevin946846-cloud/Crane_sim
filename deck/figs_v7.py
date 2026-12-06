@@ -144,8 +144,8 @@ def fig_use(sens, curve, out):
         ax.errorbar(xs, ms, yerr=hs, color=c, lw=2, marker="o", capsize=3, label=lab)
         for x, m in zip(xs, ms):
             if np.isfinite(m):
-                ax.annotate(f"{m:.1f}", (x, m), textcoords="offset points", xytext=(6, -10 if c == MILP else 4),
-                            fontsize=9, color=c)
+                off = ((8, -15) if c == MILP else (8, 9)) if x == 0.5 else (6, -10 if c == MILP else 4)
+                ax.annotate(f"{m:.1f}", (x, m), textcoords="offset points", xytext=off, fontsize=9, color=c)
     ax.set_xticks(xs, ["×0.5", "기준", "×1.4"])
     ax.set_xlabel("반출 리로케이션 양")
     ax.set_ylabel("분담으로 줄어든 체류 (분, 부하 0.9)")
