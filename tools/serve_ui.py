@@ -1,40 +1,40 @@
 #!/usr/bin/env python3
-"""Serve the UI (ui/) and run experiments from its "4 · 직접 실행" tab.
+"""Serve the demo page (ui_v7/) and run the simulator from its "직접 실행" panel.
 
-usage: python tools/serve_ui.py              -> open http://localhost:8000
+usage: python tools/serve_ui.py            -> open http://localhost:8000
        python tools/serve_ui.py --port 8080
 
-The tab sends the chosen policies, loads, seeds and scenario options to /api/run. The server starts
-tools/run_experiment.py as a child process (one job at a time, at most MAX_RUNS runs per job), and the
-tab polls /api/job/<id> for progress and results. Runs are written under results/ui_runs/<options hash>/,
-so a run that was already done with the same options is skipped and reused.
+The page sends one or two policies, a load and a seed to /api/run. The server runs them one after another
+in a background thread (one job at a time) and the page polls /api/job/<id>. Each run returns the main
+results (48 hours after a 4-hour warm-up) and a one-hour replay of both cranes for the page's player.
 Standard library only, besides what the simulator itself needs.
 """
+from __future__ import annotations
+
 import argparse
-import atexit
-import hashlib
 import json
 import math
-import os
-import subprocess
 import sys
 import threading
 import time
+import uuid
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-UI = ROOT / "ui"
-OUT_BASE = ROOT / "results" / "ui_runs"
-MAX_RUNS = 30
-POLICIES = ["P1", "P2", "P3", "P4", "P2L", "P4L"]
-ROLLING = {"P2", "P4", "P2L", "P4L"}
-# same order as ui/data/past_runs.js (tools/export_past_runs.py)
-METRICS = ["dwell_mean_min", "dwell_p95_min", "qc_stop_min", "sea_late_n", "util_land", "rh_n", "rh_by_sea", "run_s"]
-# rough seconds per run at load 0.9 (v4 main runs, 30 seeds); load 1.0 is about 1.5 x
-EST_S = {"P1": 3, "P3": 3, "P2L": 18, "P4L": 22, "P2": 28, "P4": 35}
-JOBS = {}
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "tools"))
+from tarm.generators.scenario import generate  # noqa: E402
+from tarm.metrics import flat, summarize  # noqa: E402
+from tarm.policies import NAMES, POLICIES  # noqa: E402
+from tarm.sim import simulate  # noqa: E402
+from export_demo_v7 import helped_in, replay  # noqa: E402
+
+UI = ROOT / "ui_v7"
+LOADS = (0.75, 0.9, 1.0)
+EST_S = {"P1": 4, "P1S": 4, "P2L": 25, "P2": 40}     # rough seconds per run at load 0.9 (1.0: about 1.5 x)
+JOBS: dict[str, dict] = {}
 LOCK = threading.Lock()
 
 
@@ -42,226 +42,69 @@ class BadRequest(ValueError):
     pass
 
 
-def parse_seeds(spec):
-    out = []
-    for part in str(spec).replace(" ", "").split(","):
-        if not part:
-            continue
-        a, _, b = part.partition("-")
-        try:
-            lo, hi = int(a), int(b or a)
-        except ValueError:
-            raise BadRequest(f"seed 형식이 맞지 않습니다: {part}")
-        if lo < 1 or hi < lo or hi > 1000:
-            raise BadRequest(f"seed는 1~1000, 앞 숫자 ≤ 뒤 숫자: {part}")
-        out += list(range(lo, hi + 1))
-    if not out:
-        raise BadRequest("seed를 하나 이상 고르세요")
-    return sorted(set(out))
-
-
-def num(d, key, lo, hi, default):
-    v = d.get(key, default)
-    if v is None or v == "":
-        return default
-    try:
-        v = float(v)
-    except (TypeError, ValueError):
-        raise BadRequest(f"{key} 값이 숫자가 아닙니다")
-    if not (lo <= v <= hi):
-        raise BadRequest(f"{key}는 {lo:g}~{hi:g} 사이여야 합니다")
-    return v
-
-
 def validate(req):
     pols = [p for p in POLICIES if p in (req.get("policies") or [])]
-    if not pols:
-        raise BadRequest("정책을 하나 이상 고르세요")
-    loads = sorted({round(num({"부하": x}, "부하", 0.5, 1.3, None), 3) for x in (req.get("loads") or [])})
-    if not loads:
-        raise BadRequest("부하를 하나 이상 고르세요")
-    seeds = parse_seeds(req.get("seeds", "1-3"))
-    opts = {
-        "horizon": num(req, "horizon", 15, 120, 60.0),
-        "go_rh_scale": num(req, "go_rh_scale", 0.25, 3.0, 1.0),
-        "sea_scale": num(req, "sea_scale", 0.5, 2.0, 1.0),
-        "mean_model": bool(req.get("mean_model", False)),
-    }
-    n = len(pols) * len(loads) * len(seeds)
-    if n > MAX_RUNS:
-        raise BadRequest(f"실행 수 {n}회가 상한 {MAX_RUNS}회를 넘습니다. 정책 · 부하 · seed를 줄이세요")
-    return pols, loads, seeds, opts
-
-
-def run_key(p, s, L, o):
-    """Same key as tools/run_experiment.py for the options exposed here (background due 60 min)."""
-    return (f"{p}_s{s}_L{float(L)}_d60" + (f"_hor{o['horizon']:g}" if o["horizon"] != 60.0 else "")
-            + ("_mean" if o["mean_model"] else "") + (f"_sea{o['sea_scale']:g}" if o["sea_scale"] != 1.0 else "")
-            + (f"_gorh{o['go_rh_scale']:g}" if o["go_rh_scale"] != 1.0 else ""))
-
-
-def seeds_spec(seeds):
-    parts, i = [], 0
-    while i < len(seeds):
-        j = i
-        while j + 1 < len(seeds) and seeds[j + 1] == seeds[j] + 1:
-            j += 1
-        parts.append(f"{seeds[i]}-{seeds[j]}" if j > i else f"{seeds[i]}")
-        i = j + 1
-    return ",".join(parts)
-
-
-def ok(v):
-    return isinstance(v, (int, float)) and math.isfinite(v)
-
-
-def read_run(f):
+    if not 1 <= len(pols) <= 2:
+        raise BadRequest("정책을 1~2개 고르세요")
     try:
-        flat = json.loads(f.read_text(encoding="utf-8"))["flat"]
-    except (OSError, ValueError, KeyError):
-        return None
-    return {k: (flat.get(k) if ok(flat.get(k)) else None) for k in METRICS}
+        load, seed = float(req.get("load")), int(req.get("seed"))
+    except (TypeError, ValueError):
+        raise BadRequest("부하와 seed는 숫자여야 합니다")
+    if load not in LOADS:
+        raise BadRequest(f"부하는 {LOADS} 중 하나")
+    if not 1 <= seed <= 1000:
+        raise BadRequest("seed는 1~1000")
+    return pols, load, seed
 
 
-def collect(job):
-    rows = []
-    for p in job["policies"]:
-        for L in job["loads"]:
-            for s in job["seeds"]:
-                f = job["out"] / "runs" / f"{run_key(p, s, L, job['opts'])}.json"
-                if f.exists():
-                    m = read_run(f)
-                    if m:
-                        rows.append({"policy": p, "load": L, "seed": s, **m})
-    return rows
+def clean(x):
+    if isinstance(x, float):
+        return x if math.isfinite(x) else None
+    if isinstance(x, dict):
+        return {k: clean(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [clean(v) for v in x]
+    return x
 
 
-def history():
-    """Every option set run from the UI before (results/ui_runs/<hash>/), newest first."""
-    out = []
-    if not OUT_BASE.exists():
-        return out
-    for d in OUT_BASE.iterdir():
-        runs = sorted((d / "runs").glob("*.json")) if (d / "runs").exists() else []
-        if not runs:
-            continue
-        try:
-            opts = json.loads((d / "options.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        rows = []
-        for f in runs:
-            p, _, rest = f.stem.partition("_s")
-            seed, _, rest = rest.partition("_L")
-            load, _, _ = rest.partition("_d")
-            m = read_run(f)
-            if m:
-                rows.append({"policy": p, "load": float(load), "seed": int(seed), **m})
-        out.append({"id": d.name, "opts": opts, "rows": rows, "mtime": max(f.stat().st_mtime for f in runs)})
-    return sorted(out, key=lambda x: -x["mtime"])
+def pick_hour(sims):
+    """Hour of the measurement window with the most cross help in the last policy (else 8 h after warm-up)."""
+    last = sims[-1]
+    w0, w1 = last.window
+    starts = [w0 + 600 * k for k in range(int((w1 - w0 - 3600) // 600))]
+    best = max(starts, key=lambda a: helped_in(last, a))
+    return best if helped_in(last, best) > 0 else w0 + 8 * 3600
 
 
-def reader(job):
-    proc = job["proc"]
-    for line in proc.stdout:
-        line = line.rstrip()
-        if not line:
-            continue
-        with LOCK:
-            job["log"].append(line)
-            job["log"] = job["log"][-400:]
-    proc.wait()
-    with LOCK:
-        if job["status"] == "running":
-            job["status"] = "done" if proc.returncode == 0 else "error"
-        job["ended"] = time.time()
-
-
-def start_job(req):
-    pols, loads, seeds, opts = validate(req)
-    with LOCK:
-        if any(j["status"] == "running" for j in JOBS.values()):
-            raise BadRequest("이미 실행 중인 실험이 있습니다. 끝나거나 중지한 뒤 다시 시작하세요")
-    tag = hashlib.sha1(json.dumps(opts, sort_keys=True).encode()).hexdigest()[:8]
-    out = OUT_BASE / tag
-    out.mkdir(parents=True, exist_ok=True)
-    (out / "options.json").write_text(json.dumps(opts, indent=1), encoding="utf-8")
-    cmd = [sys.executable, "-u", str(ROOT / "tools" / "run_experiment.py"), "--policies", *pols,
-           "--loads", *[f"{L:g}" for L in loads], "--seeds", seeds_spec(seeds), "--out", str(out.relative_to(ROOT))]
-    if opts["horizon"] != 60.0:
-        cmd += ["--horizon", f"{opts['horizon']:g}"]
-    if opts["go_rh_scale"] != 1.0:
-        cmd += ["--go-rh-scale", f"{opts['go_rh_scale']:g}"]
-    if opts["sea_scale"] != 1.0:
-        cmd += ["--sea-scale", f"{opts['sea_scale']:g}"]
-    if opts["mean_model"]:
-        cmd += ["--mean-model"]
-    env = dict(os.environ)
-    env["PYTHONPATH"] = str(ROOT / "src") + os.pathsep + env.get("PYTHONPATH", "")
-    env["PYTHONIOENCODING"] = "utf-8"
-    job_id = time.strftime("%Y%m%d-%H%M%S")
-    already = sum((out / "runs" / f"{run_key(p, s, L, opts)}.json").exists() for p in pols for L in loads for s in seeds)
-    proc = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                            text=True, encoding="utf-8", errors="replace", bufsize=1)
-    job = {"id": job_id, "status": "running", "proc": proc, "log": [" ".join(Path(c).name if c.endswith(".py") else c for c in cmd[2:])],
-           "policies": pols, "loads": loads, "seeds": seeds, "opts": opts, "out": out, "started": time.time(),
-           "ended": None, "total": len(pols) * len(loads) * len(seeds), "reused": already}
-    if already:
-        job["log"].append(f"같은 설정으로 이미 끝난 실행 {already}회는 다시 돌리지 않고 불러옵니다")
-    with LOCK:
-        JOBS[job_id] = job
-    threading.Thread(target=reader, args=(job,), daemon=True).start()
-    return job_id
-
-
-def job_state(job):
-    rows = collect(job)
-    with LOCK:
-        return {"id": job["id"], "status": job["status"], "log": job["log"][-60:], "done": len(rows),
-                "total": job["total"], "reused": job["reused"], "policies": job["policies"], "loads": job["loads"],
-                "seeds": job["seeds"], "opts": job["opts"],
-                "elapsed_s": round((job["ended"] or time.time()) - job["started"], 1),
-                "out": str(job["out"].relative_to(ROOT)), "rows": rows}
-
-
-def stop_job(job):
-    with LOCK:
-        if job["status"] != "running":
-            return
-        job["status"] = "stopped"
-        job["log"].append("사용자가 중지했습니다. 끝난 실행까지의 결과만 남습니다")
-    job["proc"].terminate()
-
-
-@atexit.register
-def _cleanup():
-    for j in JOBS.values():
-        if j["status"] == "running":
-            j["proc"].terminate()
-
-
-def clean(o):
-    """NaN / inf -> None, so the browser can parse the JSON."""
-    if isinstance(o, float):
-        return o if math.isfinite(o) else None
-    if isinstance(o, dict):
-        return {k: clean(v) for k, v in o.items()}
-    if isinstance(o, (list, tuple)):
-        return [clean(v) for v in o]
-    return o
+def work(job):
+    try:
+        sc = generate(job["seed"], job["load"])
+        sims = []
+        for k, p in enumerate(job["policies"]):
+            job["status"] = f"{NAMES[p]} 실행 중 ({k + 1}/{len(job['policies'])})"
+            t = time.time()
+            sim = simulate(sc, POLICIES[p](), log_every=5.0)
+            f = flat(summarize(sim))
+            sims.append(sim)
+            job["results"].append(dict(policy=p, name=NAMES[p], run_s=round(time.time() - t, 1),
+                                       dwell=round(f["dwell_mean_min"], 1), late=round(f["sea_late_sum_min"]),
+                                       miss=f["sea_late_n"], p95=round(f["dwell_p95_min"], 1),
+                                       rh_by_sea=f["rh_by_sea"], ldrh_by_land=f["ldrh_by_land"], min_gap=round(f["min_gap"], 2)))
+        t0 = pick_hour(sims)
+        job["replay"] = {p: replay(s, t0) for p, s in zip(job["policies"], sims)}
+        job["t0_h"] = round(t0 / 3600, 2)
+        job["status"] = "done"
+    except Exception as e:  # noqa: BLE001  shown on the page
+        job["status"] = "error"
+        job["error"] = f"{type(e).__name__}: {e}"
 
 
 class Handler(SimpleHTTPRequestHandler):
-    def log_message(self, fmt, *args):
-        if not str(args[0]).startswith(("GET /api/job", "\"GET /api/job")):
-            sys.stderr.write("%s - %s\n" % (self.address_string(), fmt % args))
+    def log_message(self, *a):
+        pass
 
-    def end_headers(self):
-        self.send_header("Cache-Control", "no-store")
-        super().end_headers()
-
-    def send_json(self, obj, code=200):
-        body = json.dumps(clean(obj), ensure_ascii=False, default=float, allow_nan=False).encode("utf-8")
+    def _json(self, code, obj):
+        body = json.dumps(clean(obj), ensure_ascii=False).encode()
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
@@ -269,51 +112,40 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
-        path = self.path.split("?")[0]
-        if path == "/api/info":
-            return self.send_json({"ok": True, "policies": POLICIES, "max_runs": MAX_RUNS, "est_s": EST_S,
-                                   "running": next((j["id"] for j in JOBS.values() if j["status"] == "running"), None)})
-        if path == "/api/history":
-            return self.send_json({"sets": history()})
-        if path.startswith("/api/job/"):
-            job = JOBS.get(path.rsplit("/", 1)[-1])
-            return self.send_json(job_state(job)) if job else self.send_json({"error": "없는 실험입니다"}, 404)
+        if self.path == "/api/ping":
+            return self._json(200, {"ok": True, "policies": NAMES, "est_s": EST_S})
+        if self.path.startswith("/api/job/"):
+            job = JOBS.get(self.path.rsplit("/", 1)[-1])
+            return self._json(200 if job else 404, job or {"error": "없는 작업"})
         return super().do_GET()
 
     def do_POST(self):
-        path = self.path.split("?")[0]
+        if self.path != "/api/run":
+            return self._json(404, {"error": "없는 주소"})
         try:
-            n = int(self.headers.get("Content-Length") or 0)
-            req = json.loads(self.rfile.read(n) or b"{}") if n else {}
-        except ValueError:
-            return self.send_json({"error": "요청 형식이 맞지 않습니다"}, 400)
-        if path == "/api/run":
-            try:
-                return self.send_json({"id": start_job(req)})
-            except BadRequest as e:
-                return self.send_json({"error": str(e)}, 400)
-        if path.startswith("/api/job/") and path.endswith("/stop"):
-            job = JOBS.get(path.split("/")[3])
-            if not job:
-                return self.send_json({"error": "없는 실험입니다"}, 404)
-            stop_job(job)
-            return self.send_json({"ok": True})
-        return self.send_json({"error": "없는 주소입니다"}, 404)
+            req = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+            pols, load, seed = validate(req)
+        except (BadRequest, json.JSONDecodeError) as e:
+            return self._json(400, {"error": str(e)})
+        with LOCK:
+            if any(j["status"] not in ("done", "error") for j in JOBS.values()):
+                return self._json(409, {"error": "이미 실행 중인 작업이 있습니다"})
+            jid = uuid.uuid4().hex[:8]
+            JOBS[jid] = job = dict(id=jid, policies=pols, load=load, seed=seed, status="대기", results=[])
+        threading.Thread(target=work, args=(job,), daemon=True).start()
+        return self._json(200, {"id": jid, "est_s": sum(EST_S[p] for p in pols) * (1.5 if load == 1.0 else 1.0)})
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8000)
-    ap.add_argument("--host", default="127.0.0.1")
     a = ap.parse_args()
-    srv = ThreadingHTTPServer((a.host, a.port), partial(Handler, directory=str(UI)))
-    print(f"UI: http://localhost:{a.port}  (끄려면 Ctrl+C)", flush=True)
+    srv = ThreadingHTTPServer(("127.0.0.1", a.port), partial(Handler, directory=str(UI)))
+    print(f"http://localhost:{a.port}  (Ctrl+C로 종료)")
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
         pass
-    finally:
-        srv.server_close()
 
 
 if __name__ == "__main__":

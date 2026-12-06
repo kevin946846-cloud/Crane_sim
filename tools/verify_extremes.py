@@ -19,8 +19,8 @@ sys.path.insert(0, str(ROOT / "src"))
 from tarm.generators.scenario import generate, load_params  # noqa: E402
 from tarm.geometry import Params  # noqa: E402
 from tarm.metrics import summarize  # noqa: E402
-from tarm.policies.realtime import P1, P3  # noqa: E402
-from tarm.policies.rolling import P2, P4, P2L, P4L  # noqa: E402
+from tarm.policies.realtime import P1, P1S  # noqa: E402
+from tarm.policies.rolling import P2, P2L  # noqa: E402
 from tarm.sim.engine import simulate  # noqa: E402
 
 SHORT = dict(warmup_h=2.0, measure_h=12.0, tail_h=1.0)
@@ -40,21 +40,8 @@ def add(case, expect, got, ok, note=""):
     rows.append((case, expect, got, ok if isinstance(ok, str) else ("통과" if ok else "실패"), note))
 
 
-def info_equivalence(seed=2, load=0.9):
-    """If the terminal learns of a truck only when it reaches the block, gate information is worth nothing:
-    P3 must equal P1 and P4 must equal P2, run for run."""
-    sc = generate(seed, load, **SHORT)
-    for t in sc.trucks:
-        t.info_time = t.arrival
-    a, b = simulate(sc, P1()), simulate(sc, P3())
-    add("정보 시점 = 블록 도착", "P3 = P1 (모든 작업 끝 시각 같음)", f"체류 {dwell(a):.2f} / {dwell(b):.2f}분", same(a, b),
-        "게이트 정보가 없으면 P3은 P1과 같은 정책")
-    c, d = simulate(sc, P2()), simulate(sc, P4())
-    add("정보 시점 = 블록 도착", "P4 = P2", f"체류 {dwell(c):.2f} / {dwell(d):.2f}분", same(c, d), "")
-
-
 def sharing_equivalence(seed=2, load=0.9):
-    """Without any relocation there is nothing to share: P2L must equal P2 and P4L must equal P4."""
+    """Without any relocation there is nothing to share: 계획 (P2L) must equal 계획 + 분담 (P2), 분담 (P1S) must equal 현행 (P1)."""
     P = copy.deepcopy(load_params())
     P["rehandle"]["go_rh_cnt_share"] = {"0": 1.0}
     P["rehandle"]["ld_rh_cnt_share"] = {"0": 1.0}
@@ -63,8 +50,8 @@ def sharing_equivalence(seed=2, load=0.9):
     a, b = simulate(sc, P2()), simulate(sc, P2L())
     add("리로케이션 0개", "P2L = P2", f"체류 {dwell(a):.2f} / {dwell(b):.2f}분 (리로케이션 {n_rh}개)", same(a, b) and n_rh == 0,
         "나눌 리로케이션이 없으면 분담 금지는 아무것도 바꾸지 않음")
-    c, d = simulate(sc, P4()), simulate(sc, P4L())
-    add("리로케이션 0개", "P4L = P4", f"체류 {dwell(c):.2f} / {dwell(d):.2f}분", same(c, d), "")
+    c, d = simulate(sc, P1()), simulate(sc, P1S())
+    add("리로케이션 0개", "P1S = P1", f"체류 {dwell(c):.2f} / {dwell(d):.2f}분", same(c, d), "")
     s1 = simulate(sc, P1())
     rh = [t for t in s1.tasks.values() if t.kind == "R"]
     add("리로케이션 0개", "리로케이션 작업 0개", f"{len(rh)}개", len(rh) == 0, "")
@@ -74,7 +61,7 @@ def no_trucks(seed=2):
     """No external trucks: nothing to measure on the land side, seaside work still all done."""
     sc = generate(seed, 0.9, **SHORT)
     sc.trucks = []
-    for pol in (P1(), P4()):
+    for pol in (P1(), P2()):
         s = simulate(sc, pol)
         m = summarize(s)
         add("외부트럭 0대", f"{pol.name}: 모든 작업 완료, 트럭 0대", f"완료 {s.n_done}/{len(s.tasks)}, 트럭 {m['trucks']['n']}대",
@@ -84,7 +71,7 @@ def no_trucks(seed=2):
 def max_load(seed=2):
     """Highest load the generator allows (1.5): no deadlock, every task done, distance kept."""
     sc = generate(seed, 1.5, **SHORT)
-    for pol in (P1(), P4()):
+    for pol in (P1(), P2()):
         s = simulate(sc, pol)
         add("최대 부하 1.5", f"{pol.name}: 교착 없음, 모두 완료, 간격 ≥ 3", f"완료 {s.n_done}/{len(s.tasks)}, 최소 간격 {s.min_gap:.0f}",
             s.n_done == len(s.tasks) and not s.deadlock and s.min_gap >= Params().delta - 1e-9,
@@ -94,13 +81,13 @@ def max_load(seed=2):
 def deterministic(seed=2):
     """Same seed twice gives the same run (common random numbers are reproducible)."""
     sc1, sc2 = generate(seed, 0.9, **SHORT), generate(seed, 0.9, **SHORT)
-    a, b = simulate(sc1, P4()), simulate(sc2, P4())
-    add("같은 seed 두 번", "P4 두 실행이 같음", f"체류 {dwell(a):.2f} / {dwell(b):.2f}분", same(a, b), "공통 난수 재현")
+    a, b = simulate(sc1, P2()), simulate(sc2, P2())
+    add("같은 seed 두 번", "P2 두 실행이 같음", f"체류 {dwell(a):.2f} / {dwell(b):.2f}분", same(a, b), "공통 난수 재현")
 
 
 def little_all(seed=1, load=0.9):
     """Little's law for every policy."""
-    for pol in (P1(), P2(), P3(), P4(), P2L(), P4L()):
+    for pol in (P1(), P1S(), P2L(), P2()):
         s = simulate(generate(seed, load), pol)
         w0, w1 = s.window
         tr = [t for t in s.trucks.values() if w0 <= t.arrival < w1 and t.done is not None]
@@ -135,7 +122,6 @@ def main():
     a = ap.parse_args()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    info_equivalence()
     sharing_equivalence()
     no_trucks()
     max_load()

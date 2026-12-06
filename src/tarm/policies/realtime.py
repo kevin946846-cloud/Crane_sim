@@ -1,4 +1,4 @@
-"""Real-time dispatching rules (no optimisation): P1 (case 1) and P3 (case 2).
+"""Real-time dispatching rules (no optimisation): P1 (현행) and P1S (분담, rule-based sharing).
 
 Seaside crane (both rules): seaside tasks in the fixed seaside order, dispatched just in time, i.e. when
 the crane would reach the pick position by the task's release. A loading box with boxes on top: the crane
@@ -11,9 +11,7 @@ Landside crane
   P1: overdue background work first (waiting longer than its due time), then trucks first come, first
       served by block arrival; the head truck's tasks are done one by one in their natural order (for each
       box: rehandles top first, then the box itself); then background work.
-  P3: as P1, but when no truck is waiting it first does the next rehandle of the truck that has passed
-      the gate earliest and is still on its way, and only then background work. It decides again after
-      every move.
+  P1S: see the class below.
 """
 from __future__ import annotations
 
@@ -177,37 +175,6 @@ class P1(Policy):
     def wakeup(self, sim):
         return self.sea.wakeup(sim)
 
-
-class P3(P1):
-    name, case = "P3", 2
-
-    def __init__(self):
-        super().__init__()
-        self.gptr = 0
-
-    def reset(self, sim):
-        super().reset(sim)
-        self.gptr = 0
-
-    def pre_rehandle(self, sim):
-        """Next rehandle of the earliest gated-in truck that is still travelling to the block."""
-        lst = sim.trucks_by_gate
-        while self.gptr < len(lst) and lst[self.gptr].arrival <= sim.t:
-            self.gptr += 1                        # arrived trucks are FIFO's business
-        for tr in lst[self.gptr:]:
-            if tr.known_at > sim.t + 1e-9:
-                break
-            if tr.arrival <= sim.t + 1e-9:
-                continue
-            for rid in tr.rehandles:
-                tk = sim.tasks[rid]
-                if tk.dispatch is None and sim.known(tk) and sim.preds_done(tk):
-                    return rid
-        return None
-
-    def truck_work(self, sim):
-        tid = self.land.select(sim)
-        return tid if tid is not None else self.pre_rehandle(sim)
 
 
 class P1S(P1):

@@ -15,7 +15,7 @@ SEEDS = tuple(range(1, 11))
 WARMUP_H = 4.0                       # to be confirmed by Welch's method in the pilot (stage 6)
 MEASURE_H = 48.0
 SEA_WINDOW_S = 600                   # v1 seaside window W; since 2026-11-13 windows come from the QC tolerance (generator)
-POLICIES = ("P1", "P2", "P3", "P4")
+POLICIES = ("P1", "P1S", "P2L", "P2")          # 현행, 분담, 계획, 계획 + 분담 (2026-12-06)
 
 # v4 (2026-11-17): sensitivity options added on top of the v3 model; defaults reproduce v3 exactly
 MODEL_VERSION = "v4"

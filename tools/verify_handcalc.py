@@ -16,7 +16,6 @@ sys.path.insert(0, str(ROOT / "src"))
 from tarm.generators.scenario import Scenario, Truck, TruckJob, SeaTask, generate  # noqa: E402
 from tarm.geometry import Params, SEA, LAND  # noqa: E402
 from tarm.policies.realtime import P1  # noqa: E402
-from tarm.policies.rolling import P4  # noqa: E402
 from tarm.sim.engine import simulate  # noqa: E402
 
 p = Params()
@@ -48,12 +47,6 @@ def case_a():
     check("A 반출 1개 (P1)", "집기 시작", pick, t.pick_start, "100 + 19베이 × 6초")
     check("A 반출 1개 (P1)", "내리기 시작", drop, t.drop_start, "+ 블록 집기 75 + 21베이 × 6초")
     check("A 반출 1개 (P1)", "끝 (체류 = 끝 − 100)", end, t.end, "+ 트럭 내리기 115")
-    s4 = simulate(sc, P4(), sigma=0.0)
-    t = s4.tasks["T1-GO"]
-    # P4 learns at gate-in (t = 0), sends the crane at once; the drop waits for the truck only if it is late
-    pick = 0 + (39 - 20) * T
-    drop = max(pick + BLK[0] + (41 - 20) * T, 100.0)
-    check("A 반출 1개 (P4)", "끝", drop + TRK[1], t.end, "게이트 정보로 0초에 출발, 100초 빨리 끝남")
 
 
 def case_b():

@@ -20,7 +20,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from analyze_main30 import holm, paired  # noqa: E402
+from stats import holm, paired  # noqa: E402
 
 POL = ["P1", "P1S", "P2L", "P2"]
 LOADS = [0.75, 0.9, 1.0]

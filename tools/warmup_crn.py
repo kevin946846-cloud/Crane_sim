@@ -6,7 +6,7 @@ main scenario (shifted by 24 h), so Monday onwards has exactly the same ships, t
 work-time noise as the main run; only the state at Monday 00:00 differs (empty vs what Sunday left). If the dwell of
 trucks arriving from hour X on is the same for both, a warm-up of X hours removes the start-up bias.
 
-usage: python tools/warmup_crn.py results/main30_late --policies P1 P4 --load 1.0 --seeds 11-20
+usage: python tools/warmup_crn.py results/main30_late --policies P1 P2 --load 1.0 --seeds 11-20
 (needs the main runs' truck files in <folder>/trucks/)
 """
 import argparse
@@ -65,7 +65,7 @@ def with_sunday(seed: int, load: float) -> Scenario:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("folder")
-    ap.add_argument("--policies", nargs="+", default=["P1", "P4"])
+    ap.add_argument("--policies", nargs="+", default=["P1", "P2"])
     ap.add_argument("--load", type=float, default=1.0)
     ap.add_argument("--seeds", default="11-20")
     ap.add_argument("--warmup-h", type=float, default=4.0)

@@ -1,13 +1,14 @@
-"""Rolling-horizon policies: P2 (case 1, trucks known at block arrival) and P4 (case 2, known at gate-in).
+"""Rolling-horizon planning ("계획" policies): P2L (계획, no sharing) and P2 (계획 + 분담, proposal).
+Trucks are known when they reach the block.
 
-When: P2 replans when a truck reaches the block, P4 also when one passes the gate; both at the latest
+When: the plan is redone when a truck reaches the block and at the latest
 ``period_s`` after the previous plan.
 State: each crane's task in progress is frozen (fixed crane, start so that it ends at the estimated end);
 the first undispatched task of each crane's previous queue is pinned as that crane's next task.
 Tasks: seaside tasks not started whose window opens within ``horizon_s`` (layer-1 order as precedences,
 window end soft with penalty rho) and the rehandles on top of those loading boxes (before the LD; since
 2026-11-17); the waiting trucks' GI/GO tasks and their remaining rehandles as separate
-tasks; P4 also the trucks on their way (GI/GO from the expected arrival, rehandles from now). Rehandles may
+tasks; Rehandles may
 be done by either crane (``sea_help``: mutual help; without it truck rehandles stay with the landside and
 loading rehandles with the seaside crane). Background work stays outside the plan (same rule in every policy).
 Objective: sum of truck task flow times (S + h - arrival) + rho * seaside lateness.
@@ -20,7 +21,7 @@ just in time, predecessors done); times in the plan are not enforced. If the hea
 the plan gave to the other crane and nobody has started, the waiting crane does it itself. Before a task that is not ready the
 crane may do background work that fits. The seaside crane never lets a truck-side task push back a
 seaside task that is due; when one is due it first does the rehandles on top of it, and it never starts a
-loading box while a rehandle above it is still unassigned. Empty queue -> the real-time rule (P2: P1, P4: P3).
+loading box while a rehandle above it is still unassigned. Empty queue -> the real-time rule (P1).
 Fallback: no solution -> previous queues are kept; no previous plan -> the real-time rule.
 
 v4 options (2026-11-18, defaults = v3): ``exec_mode="time"`` also keeps a crane from leaving for a planned
@@ -36,7 +37,7 @@ import math
 from ..geometry import SEA, LAND
 from ..model import Instance, MTask, solve
 from ..sim.engine import Policy, TO_PICK, PICKING, TO_DROP, DROPPING
-from .realtime import P1, P3, Background, SeaFixedOrder
+from .realtime import P1, Background, SeaFixedOrder
 
 EPS = 1e-9
 
@@ -57,7 +58,7 @@ class Rolling(Policy):
 
     # ------------------------------------------------------------------ set-up
     def reset(self, sim):
-        self.rule = P1() if self.case == 1 else P3()
+        self.rule = P1()
         self.rule.reset(sim)
         self.sea_rule = SeaFixedOrder()
         self.sea_rule.reset(sim)
@@ -66,7 +67,7 @@ class Rolling(Policy):
             b.reset(sim)
         self.queue = {SEA: [], LAND: []}
         self.last_plan = -math.inf
-        self.seen_arr = self.seen_gate = 0
+        self.seen_arr = 0
         self.stats: list[dict] = []
         self.n_fallback = 0
         self.has_plan = False
@@ -82,12 +83,6 @@ class Rolling(Policy):
             n += 1
         new = n > self.seen_arr
         self.seen_arr = n
-        if self.case == 2:
-            g, m = sim.trucks_by_gate, self.seen_gate
-            while m < len(g) and g[m].known_at <= t + EPS:
-                m += 1
-            new |= m > self.seen_gate
-            self.seen_gate = m
         if (new and self.replan_events) or t >= self.last_plan + self.period_s - EPS:
             self.replan(sim)
 
@@ -110,10 +105,7 @@ class Rolling(Policy):
 
     def _trucks_in_scope(self, sim):
         t = sim.t
-        out = [tr for tr in sim.trucks_by_arrival[:self.seen_arr] if sim.remaining(tr)]
-        if self.case == 2:
-            out += [tr for tr in sim.trucks_by_gate[:self.seen_gate] if tr.arrival > t + EPS and sim.remaining(tr)]
-        return out
+        return [tr for tr in sim.trucks_by_arrival[:self.seen_arr] if sim.remaining(tr)]
 
     def replan(self, sim):
         t0, p, T = sim.t, sim.p, sim.tasks
@@ -363,26 +355,15 @@ def lis_len(seq) -> int:
 
 
 class P2(Rolling):
+    """계획 + 분담 (proposal): either crane may take a rehandle."""
     name, case = "P2", 1
 
 
-class P4(Rolling):
-    name, case = "P4", 2
-
-
 class P2L(Rolling):
-    """P2 without seaside help: rehandles by the landside crane only (ablation)."""
+    """계획 without sharing: truck rehandles by the landside crane, loading rehandles by the seaside crane."""
     name, case = "P2L", 1
 
     def __init__(self, **kw):
         kw.setdefault("sea_help", False)
         super().__init__(**kw)
 
-
-class P4L(Rolling):
-    """P4 without seaside help: rehandles by the landside crane only (ablation)."""
-    name, case = "P4L", 2
-
-    def __init__(self, **kw):
-        kw.setdefault("sea_help", False)
-        super().__init__(**kw)

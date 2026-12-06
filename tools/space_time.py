@@ -1,7 +1,7 @@
-"""Space-time diagram of the two cranes for one hour: P1 against P4 on the same scenario (2026-11-18).
+"""Space-time diagram of the two cranes for one hour: 현행 (P1) against 계획 + 분담 (P2) on the same scenario.
 
 Each line is a crane's bay position over time, coloured by the kind of task it is working on. It shows at a
-glance that the cranes never come closer than the safety distance and, under P4, which crane takes which
+glance that the cranes never come closer than the safety distance and, under P2, which crane takes which
 relocations.
 
     python tools/space_time.py --seed 3 --load 1.0 --out reports/2026-11-18_space_time
@@ -104,12 +104,12 @@ def main():
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     sc = generate(a.seed, a.load)
-    s4 = run(sc, rolling.P4())
+    s4 = run(sc, rolling.P2())
     s1 = run(generate(a.seed, a.load), realtime.P1())
     t0 = pick_window(s4)
     fig, ax = plt.subplots(2, 1, figsize=(11, 6.4), sharex=True)
     g1 = panel(ax[0], s1, t0, 3600, "P1 (실시간, 분담 없음)")
-    g4 = panel(ax[1], s4, t0, 3600, "P4 (게이트 정보 + 통합 롤링 계획 + 리로케이션 작업 분담)")
+    g4 = panel(ax[1], s4, t0, 3600, "계획 + 분담 (P2)")
     ax[1].set_xlabel(f"분 (시뮬레이션 {t0 / 3600:.1f}시간부터 1시간, seed {a.seed}, 부하 {a.load:g})", fontsize=8, color="#57606a")
     for x in ax:
         x.set_ylabel("베이 위치", fontsize=8, color="#57606a")
@@ -119,7 +119,7 @@ def main():
     fig.tight_layout(rect=(0, 0.05, 1, 0.97))
     f = out / f"space_time_s{a.seed}_L{a.load:g}.png"
     fig.savefig(f, dpi=170)
-    print(f, f"t0 = {t0:.0f} s", f"min gap P1 {g1:.1f}, P4 {g4:.1f}")
+    print(f, f"t0 = {t0:.0f} s", f"min gap P1 {g1:.1f}, P2 {g4:.1f}")
 
 
 if __name__ == "__main__":

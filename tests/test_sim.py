@@ -5,7 +5,7 @@ from tarm.generators import generate
 from tarm.generators.scenario import Scenario, SeaTask, Truck, TruckJob
 from tarm.geometry import Params, SEA, LAND
 from tarm.metrics import summarize
-from tarm.policies import P1, P3
+from tarm.policies import P1, P1S
 from tarm.sim import simulate
 
 P = Params()
@@ -19,7 +19,7 @@ def short(seed, load):
 @pytest.fixture(scope="module")
 def runs():
     sc = short(2, 1.5)
-    return sc, {name: simulate(sc, pol(), log_every=5) for name, pol in (("P1", P1), ("P3", P3))}
+    return sc, {name: simulate(sc, pol(), log_every=5) for name, pol in (("P1", P1), ("P1S", P1S))}
 
 
 def test_all_done_and_safety(runs):
@@ -48,12 +48,10 @@ def test_release_precedence_and_information(runs):
                 assert tk.drop_start >= tk.agv_arrival - EPS
             if tk.kind in ("GI", "GO"):
                 assert tk.pick_start >= sim.trucks[tk.truck_id].arrival - EPS
-            if tk.kind == "R" and tk.truck_id is None:
-                assert tk.crane == SEA                        # loading rehandles: seaside YC in the real-time rules
-            elif tk.kind == "R":
-                assert tk.crane == LAND                       # real-time rules: the seaside YC never helps
-                tr = sim.trucks[tk.truck_id]
-                assert tk.dispatch >= (tr.arrival if name == "P1" else tr.gate_in) - EPS
+            if tk.kind == "R" and name == "P1":
+                assert tk.crane == (SEA if tk.truck_id is None else LAND)   # 현행: each crane its own side
+            if tk.kind == "R" and tk.truck_id is not None:
+                assert tk.dispatch >= sim.trucks[tk.truck_id].arrival - EPS  # trucks known at block arrival
         starts = [T[i].pick_start for i in sim.sea_order]
         assert starts == sorted(starts)                        # fixed seaside order
         assert all(T[i].crane == SEA for i in sim.sea_order)
@@ -67,19 +65,11 @@ def test_one_task_at_a_time(runs):
             assert all(a[1] <= b[0] + EPS for a, b in zip(iv, iv[1:]))
 
 
-def test_pre_rehandles_only_in_case_2():
-    sc = short(2, 0.75)                      # light load: the landside crane has idle time for pre-rehandles
-    m1, m3 = summarize(simulate(sc, P1())), summarize(simulate(sc, P3()))
-    assert m1["rehandles"]["before_arrival"] == 0
-    assert m3["rehandles"]["before_arrival"] > 0
-    assert m1["trucks"]["n"] == m3["trucks"]["n"] > 0
-
-
 def test_reproducible_and_common_random_numbers():
     sc = short(5, 1.0)
     a, b = simulate(sc, P1()), simulate(sc, P1())
     assert summarize(a) == summarize(b)
-    c = simulate(sc, P3())
+    c = simulate(sc, P1S())
     assert all(a.tasks[i].lam1 == c.tasks[i].lam1 and a.tasks[i].lam2 == c.tasks[i].lam2 for i in a.tasks)
 
 

@@ -15,14 +15,14 @@
 >
 > 계획 정책에서 **해측 본선 순서는 1층 계획(QC 계획) 그대로 고정하고 시각만 정한다.** 트럭 작업과 리로케이션은 순서 · 시각 · 담당을 정한다. 실행은 배정과 순서만 따르고 시각은 다음 계획에서 다시 계산한다.
 >
-> 코드에 남아 있는 `P3`, `P4`, `P4L`(게이트 사전정보를 쓰는 이전 설계)은 최종 발표에 쓰지 않는다.
+> 이전 설계의 게이트 사전정보 정책(`P3`, `P4`, `P4L`)은 코드에서 지웠다. 무엇을 왜 바꿨는지는 [`CHANGELOG.md`](CHANGELOG.md).
 >
 > **바로 돌려 보기** (Python 3.10 이상, 패키지 버전은 `requirements.txt`)
 >
 > ```bash
 > python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 > pip install -r requirements.txt                        # numpy, pandas, ortools(CP-SAT), scipy, pyarrow, matplotlib, pytest + 이 패키지
-> pytest -q                                              # 테스트 61개, 몇 분
+> pytest -q                                              # 테스트 59개, 몇 분
 > python tools/run_experiment.py --policies P1 P1S P2L P2 --loads 0.9 --seeds 1 --out results/try
 > ```
 >
@@ -50,7 +50,7 @@
 > | 3-1 ~ 3-4 | 트럭 체류, 해측 정시성, 민감도 · 처리 용량, 평균 대 변동 모형 | `reports/2026-12-05_ladder/` |
 > | 부록 | 계획 범위 60분, ρ 문턱, 적재 추적(v5), B to B(v6) | `reports/2026-11-26_horizon/`, `reports/2026-12-01_rho_threshold/`, `extensions_v6/` |
 >
-> 시연 페이지(정책 2 × 2 결과와 한 시간 크레인 재생): `ui_v7/index.html`을 브라우저로 연다. 데이터는 `python tools/export_demo_v7.py --load 1.0`로 다시 만든다. `ui/`(Vercel 앱)는 이전 설계(P1~P4) 화면이다.
+> **시연 화면** `ui_v7/`: `python tools/serve_ui.py`를 실행하고 http://localhost:8000 을 열면 2 × 2 결과, 두 정책 나란히 재생(위치–시간 그래프, 블록 앞 트럭), **직접 실행**(정책 1~2개 · 부하 · seed를 골라 시뮬레이터를 돌리고 그 한 시간을 바로 재생)까지 된다. 서버 없이 `ui_v7/index.html`을 열면 직접 실행만 빠진다. 재생 데이터는 `python tools/export_demo_v7.py`로 다시 만든다. 이전 웹 화면은 `archive/ui_v4/`.
 >
 > **지표**
 >
@@ -60,7 +60,7 @@
 >
 > ---
 >
-> 아래는 이전 설계(v4, 게이트 사전정보를 포함한 P1~P4)의 안내다. 코드와 보고서는 그대로 남겨 두었다.
+> 아래는 이전 설계(v4, 게이트 사전정보를 포함한 P1~P4)의 안내다. 보고서는 `reports/`에 그대로 있고, 거기 나오는 분석 스크립트와 P3 · P4는 이 브랜치에서 `archive/`로 옮기거나 지웠으므로 **GitHub `v4` 브랜치에서 실행**한다.
 
 
 야드 블록 1개(해측·육측 ARMG 2대)에서 **트윈 크레인이 해측 마감을 지키면서 리로케이션 작업 자체를 나눠 맡는 실시간(롤링) 계획**을 다루는 시뮬레이터와 계획 엔진이다(연구 초점 2026-11-17 합의). 게이트 사전 정보와 QC 계획은 입력으로 둔다.
@@ -92,27 +92,18 @@
 - 크레인 1 = 해측 YC, 크레인 2 = 육측 YC. 서로 지나칠 수 없고 중심 간격 ≥ δ = 3(사이에 빈 베이 2칸)
 - 작업 1개 = 컨테이너 1개 이동(양하 DS, 적하 LD, 반입 GI, 반출 GO, 리로케이션 R)
 
-## 설치 없이 실행 (GitHub Codespaces)
+## 시연 화면에서 직접 실행 (`tools/serve_ui.py`)
 
-[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/kevin946846-cloud/Crane_sim/tree/v4?quickstart=1)
+```bash
+python tools/serve_ui.py        # http://localhost:8000
+```
 
-1. 위 배지를 누르거나, 저장소 페이지에서 브랜치를 `v4`로 바꾸고 **Code → Codespaces → Create codespace on v4**.
-2. 처음 한 번은 설치와 테스트가 자동으로 돌아 2~4분 걸린다. 끝나면 터미널에 실행 안내가 뜬다(`.devcontainer/WELCOME.txt`).
-3. `python tools/serve_ui.py` → 알림의 **Open in Browser**(또는 포트 탭 8000번) → **4 · 직접 실행** 탭에서 정책 · 부하 · seed를 고르고 실행.
-4. 다 쓰면 [github.com/codespaces](https://github.com/codespaces)에서 Stop/Delete. 개인 계정 무료 사용량은 월 120 core-hour(기본 2코어 기계로 60시간)이고, 만든 사람 계정에서 빠진다.
-
-비공개 저장소라 저장소에 초대된 사람만 열 수 있다. 내 PC에서도 설치 후 `python tools/serve_ui.py`로 같은 화면이 열린다.
-
-## UI에서 실험 돌리기 (`tools/serve_ui.py`)
-
-- 표준 라이브러리 HTTP 서버가 `ui/`를 보여 주고, **4 · 직접 실행** 탭의 요청을 받아 `tools/run_experiment.py`를 자식 프로세스로 돌린다.
-- 고를 수 있는 것: 정책(P1~P4, P2L · P4L), 부하(0.75~1.2), seed 범위, 앞 구간(30/45/60/90분), 반출 리로케이션 비율 배수, 해측 물량 배수, 평균 모형.
-- 한 번에 최대 30회(정책 × 부하 × seed), 한 번에 실험 하나. 실행 중 중지 가능(끝난 실행까지 남음).
-- 결과: 정책별 평균(체류 · 상위 5% · QC 정지 · 해측 마감 초과 · 가동률 · 해측 YC 분담 비율), 기준 정책(P1, 없으면 맨 앞)과의 seed 짝 차이와 95% 구간, seed별 점 그림.
-- 실행 파일은 `results/ui_runs/<설정 해시>/`에 쌓이고(저장소에는 안 올라감), 같은 설정으로 이미 끝난 실행은 다시 돌리지 않는다.
-- **결과 보기** 목록에서 방금 돌린 실험, UI로 예전에 돌린 실험(설정별), 보고서 실험 18개(본실험 seed 1~30, 처리 용량, 민감도, 앞 구간, 재계획 주기, 평균 모형, 변동 원천)를 골라 같은 표 · 짝 비교 · 그림으로 본다. 보고서 실험은 `ui/data/past_runs.js`(실행별 지표만, 약 210KB)에 들어 있어 서버 없이 파일로 열어도 보인다. 다시 만들기: `python tools/export_past_runs.py`(results/ 실험 폴더 필요).
-- 실행 시간 감: 부하 0.9에서 P1 · P3 약 3초, P2L · P4L 약 20초, P2 · P4 약 30~40초(부하 1.0은 1.5배). Codespaces 기본 기계는 더 느릴 수 있다.
-- Vercel 같은 정적 호스팅에서는 이 탭이 "서버로 열어야 실행됨" 안내만 보인다(실행 시간 제한 때문에 시뮬레이션을 못 돌림).
+- 표준 라이브러리 HTTP 서버가 `ui_v7/`을 보여 주고, 화면 아래 **직접 실행**의 요청을 받아 같은 프로세스에서 시뮬레이터를 돌린다(한 번에 작업 하나).
+- 고르는 것: 정책 1~2개(현행 · 분담 · 계획 · 계획 + 분담), 부하(0.75 / 0.9 / 1.0), seed(1~30).
+- 결과: 정책별 트럭 체류(평균 · 상위 5%), 해측 정시성 위반, 마감 초과, 상대 쪽 리로케이션 처리 수, 최소 간격. 그리고 그 실행의 한 시간(상대 쪽 도움이 가장 많은 시간)을 "직접 실행" 시나리오로 재생 목록에 추가한다.
+- 실행 시간 감(부하 0.9): 현행 · 분담 몇 초, 계획 약 25초, 계획 + 분담 약 40초. 부하 1.0은 1.5배.
+- 서버 없이 파일로 열거나 웹 링크로 열면 직접 실행 칸에 이 명령 안내만 보인다(계획 정책의 MILP 풀이기는 브라우저에서 돌릴 수 없음).
+- GitHub Codespaces에서도 같은 명령으로 열 수 있다(포트 8000 열기).
 
 ## 설치와 테스트
 
@@ -132,7 +123,7 @@ src/tarm/generators/          시나리오 생성: 해측 작업, 외부트럭 �
 src/tarm/model/mpetd.py       MP-ETD(+) 수리모형: 한 번 작성, OR-Tools 솔버(SCIP·HiGHS·CBC·CP-SAT, 설치 시 Gurobi·CPLEX)
 src/tarm/plan/layer1.py       1층 계획: 해측 YC 순서·AGV 시간창(MP-ETD, EDD는 초기해·대비용)
 src/tarm/sim/                 시뮬레이터: 작업 생성(model), 크레인 이동·안전거리·우선순위(engine)
-src/tarm/policies/            배정 규칙: 실시간 P1·P3(realtime.py), 롤링호라이즌 P2·P4(rolling.py)
+src/tarm/policies/            정책: 국소 규칙 현행 P1 · 분담 P1S(realtime.py), 앞 60분 계획 P2L · P2(rolling.py)
 src/tarm/metrics.py           성과지표(웜업 제외): 트럭 체류·대기, 해측 지연, 크레인 가동률
 tools/build_params.py         비공개 집계 → 가상 모수 변환(입력 파일은 저장소에 없음)
 tools/calibrate_handling.py   집기·내리기 시간 보정(비공개 집계 필요, 방법은 docs/calibration.md)

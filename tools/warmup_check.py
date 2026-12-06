@@ -7,7 +7,7 @@ average) of the trucks arriving on Monday is the same for both starts from hour 
 removes the start-up bias. The decisive number is the window mean (Monday 04:00 to Wednesday 04:00):
 it should not depend on the start.
 
-usage: python tools/warmup_check.py results/main --policies P1 P4 --load 1.0 --seeds 1-10
+usage: python tools/warmup_check.py results/main --policies P1 P2 --load 1.0 --seeds 1-10
 """
 import argparse
 from pathlib import Path
@@ -28,7 +28,7 @@ from analyze import t975  # noqa: E402
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("folder")
-    ap.add_argument("--policies", nargs="+", default=["P1", "P4"])
+    ap.add_argument("--policies", nargs="+", default=["P1", "P2"])
     ap.add_argument("--load", type=float, default=1.0)
     ap.add_argument("--seeds", default="1-10")
     ap.add_argument("--warmup-h", type=float, default=4.0)

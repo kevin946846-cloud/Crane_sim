@@ -2,7 +2,7 @@
 """Run policies x loads x seeds (x background due times). One JSON (all metrics) and one truck table per run,
 written as soon as the run ends, so an interrupted batch resumes where it stopped (finished runs are skipped).
 
-usage: python tools/run_experiment.py --policies P1 P2 P3 P4 --loads 0.75 0.9 1.0 --seeds 1-10 --out results/main
+usage: python tools/run_experiment.py --policies P1 P1S P2L P2 --loads 0.75 0.9 1.0 --seeds 1-30 --out results/ladder
        add --bg-due 30 120 for the sensitivity runs over the background-work due time (minutes)
        add --ld-rh-scale 3 for the sensitivity run with more rehandles on loading boxes
        python tools/analyze.py results/main   -> tables with paired differences
@@ -102,7 +102,7 @@ def main():
                                         fix_agv="agv" in fix, fix_travel="travel" in fix)
                     t0 = time.time()
                     kw = {}
-                    if name in ("P2", "P4", "P2L", "P4L"):
+                    if name in ("P2", "P2L"):
                         if a.rho is not None:
                             kw["rho"] = a.rho
                         if a.exec_mode is not None:

@@ -17,7 +17,7 @@ from scipy import stats
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from analyze_ladder import load, POL, LOADS  # noqa: E402
-from analyze_main30 import holm, paired  # noqa: E402
+from stats import holm, paired  # noqa: E402
 
 for f in ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"):
     try:
