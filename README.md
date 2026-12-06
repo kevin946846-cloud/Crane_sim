@@ -1,66 +1,67 @@
 # Crane_sim: 트윈 ARMG 리로케이션 작업 분담·통합 롤링 계획
 
-> ## 최종 발표 제출본 안내 (5팀, 2026-12-07)
+> ## 최종 발표 제출본 안내 (5팀, 2026-12-07) — 2 × 2 설계 (`v7-ladder`)
 >
-> 이 폴더는 최종 발표의 기준 코드(`v4` 브랜치)다. 입력은 모두 **가상 모수**(`params/virtual_v1.json`, 집계 분포에 잡음을 넣어 다시 만든 값)이고, 원본 운영 데이터와 원본에서 바로 나온 숫자는 들어 있지 않다. 결과는 실제 터미널 성능이 아니라 **정책 간 차이**로 읽는다.
+> 최종 발표는 **2 × 2 요인 설계**다. 바꾸는 결정은 둘: 리로케이션을 **누가** 하나(분담 없음 / 있음), 크레인이 **무엇을 먼저** 하나(국소 규칙 / 앞 60분 계획 MILP). 입력은 모두 **가상 모수**(`params/virtual_v1.json`, 집계 분포에 잡음을 넣어 다시 만든 값)이고 원본 운영 데이터는 들어 있지 않다. 결과는 실제 터미널 성능이 아니라 **정책 간 차이**로 읽는다.
 >
-> **바로 돌려 보기** (Python 3.10 이상)
+> **정책 이름 (발표 ↔ 코드)**
+>
+> | 발표 이름 | 코드 | 크레인이 다음 작업을 고르는 방법 | 리로케이션 담당 |
+> |---|---|---|---|
+> | 현행 | `P1` | 국소 규칙: 해측은 QC 계획 순서대로 마감에 맞춰, 육측은 트럭 도착순 | 자기 쪽 크레인이 그 차례에 (적하 → 해측, 반출 → 육측) |
+> | 분담 | `P1S` | 현행과 같은 규칙 | 빈 크레인이 상대 쪽도 맡음 (해측: 다음 대기 트럭의 반출, 육측: 앞 60분 안 적하) |
+> | 계획 | `P2L` | 앞 60분 계획(MILP, MP-ETD+): 사건마다 + 늦어도 5분마다 다시 풂 | 자기 쪽 크레인만 |
+> | 계획 + 분담 (제안) | `P2` | 계획과 같음 | MILP가 두 크레인 중 선택 |
+>
+> 계획 정책에서 **해측 본선 순서는 1층 계획(QC 계획) 그대로 고정하고 시각만 정한다.** 트럭 작업과 리로케이션은 순서 · 시각 · 담당을 정한다. 실행은 배정과 순서만 따르고 시각은 다음 계획에서 다시 계산한다.
+>
+> 코드에 남아 있는 `P3`, `P4`, `P4L`(게이트 사전정보를 쓰는 이전 설계)은 최종 발표에 쓰지 않는다.
+>
+> **바로 돌려 보기** (Python 3.10 이상, 패키지 버전은 `requirements.txt`)
 >
 > ```bash
 > python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
-> pip install -e ".[dev,analysis]"                     # 또는 pip install -r requirements.txt
-> pytest -q                                              # 테스트 (몇 분)
-> python tools/run_experiment.py --policies P1 P4 --loads 0.9 --seeds 1 --out results/try
+> pip install -r requirements.txt                        # numpy, pandas, ortools(CP-SAT), scipy, pyarrow, matplotlib, pytest + 이 패키지
+> pytest -q                                              # 테스트 61개, 몇 분
+> python tools/run_experiment.py --policies P1 P1S P2L P2 --loads 0.9 --seeds 1 --out results/try
 > ```
 >
-> 마지막 줄은 seed 1, 부하 0.9에서 현행(P1)과 제안(P4)을 한 번씩 돌린다(P1 약 3초, P4 약 1분). 결과는 `results/try/runs/*.json`에 남고, 화면에 트럭 평균 체류와 해측 마감 초과 건수가 찍힌다. 같은 seed는 항상 같은 결과를 낸다.
+> 마지막 줄은 seed 1, 부하 0.9에서 네 정책을 한 번씩 돌린다(규칙 정책 몇 초, 계획 정책 약 1분). 결과는 `results/try/runs/*.json`에 남는다. 같은 seed는 같은 시나리오를 만들고, 정책만 바꿔 짝지어 비교한다.
 >
-> **발표 슬라이드와 결과 폴더**
+> **발표 숫자 재현**
 >
-> | 슬라이드 | 내용 | 결과 폴더 |
+> ```bash
+> # 본실험: 정책 4 × 부하 3 × seed 30 = 360회 (P1 · P2L · P2는 이전 본실험 폴더의 같은 코드 결과를 함께 씀)
+> python tools/run_experiment.py --policies P1 P1S P2L P2 --loads 0.75 0.9 1.0 --seeds 1-30 --out results/ladder
+> # 평균 모형(부하 1.0), 처리 용량, 리로케이션 양 민감도: reports/2026-12-05_ladder/README.md 의 명령
+> python tools/analyze_ladder.py results/main30_late results/ladder results/capacity30 results/sens30 reports/2026-12-05_ladder
+> python deck/figs_v7.py results/main30_late results/ladder results/capacity30 results/sens30 deck/v9 reports/2026-12-05_ladder
+> ```
+>
+> 측정은 웜업 4시간을 뺀 48시간. 효과는 같은 seed끼리 짝지은 차이, 95% 신뢰구간, 측정 지표별 Holm 보정. 계획 정책은 풀이 시간 한도(CP-SAT 10초, 1초 개선 없으면 정지)가 있어 PC 속도에 따라 일부 실행이 조금 달라질 수 있다.
+>
+> **발표 슬라이드와 결과**
+>
+> | 슬라이드 | 내용 | 결과 |
 > |---|---|---|
-> | 2-2 | 검증(손 계산, 리틀의 법칙, 극단·등가 입력) | `reports/2026-11-18_verification/` |
-> | 3-1, 3-2, 3-3 | 트럭 체류, 효과 분해, 해측 정시성 (seed 30, 540회 한 폴더) | `reports/2026-12-03_final/` |
-> | 3-4 | 평균 모형과 변동 모형 | `reports/2026-12-03_final/variability.csv`, 변동 끈 실행은 `reports/2026-11-19_variability_sources/` |
-> | 3-5 | 리로케이션 양 민감도(seed 30), 처리 용량(seed 30) | `reports/2026-12-03_sens30/`, `reports/2026-12-03_capacity30/` (해측 물량 ×1.25는 `reports/2026-11-19_sensitivity_night/`, seed 10) |
-> | 예비 | 롤링 앞 구간 60분, ρ 문턱 | `reports/2026-11-26_horizon/`, `reports/2026-12-01_rho_threshold/` |
-> | 예비 5 | 입력분포, 웜업 4시간 | `reports/2026-11-18_input_validation/`, `reports/2026-12-02_warmup/` |
-> | 예비 6 | 적재 상태 추적(v5) | `extensions_v6/reports/2026-12-01_v5_main30/` |
-> | 예비 7 | B to B, I/O 쪽 미리 옮기기(v6) | `extensions_v6/reports/2026-12-02_v6_b2b/` |
-> | 4-1, 4-2, 예비 11 | 결론, 결과의 신뢰 범위, 통계 요약표 | `reports/2026-12-03_final/`, `reports/2026-12-03_capacity30/` |
-> | 예비 9, 10, 12 | 선행연구 비교표, 입력·가정 근거표, 수업 안내의 다섯 질문에 대한 답 | `reports/2026-11-18_input_validation/`, `reports/2026-11-19_sensitivity_night/` |
+> | 2-1 | 시뮬레이션 모델, 검증(손 계산 11항목, 리틀의 법칙) | `reports/2026-11-18_verification/` |
+> | 2-2 | 계획 모델 1층 + 2층 | `src/tarm/plan/`, `src/tarm/policies/rolling.py` |
+> | 2-3 | 네 정책 | `src/tarm/policies/realtime.py`(P1, P1S), `rolling.py`(P2L, P2) |
+> | 3-1 ~ 3-4 | 트럭 체류, 해측 정시성, 민감도 · 처리 용량, 평균 대 변동 모형 | `reports/2026-12-05_ladder/` |
+> | 부록 | 계획 범위 60분, ρ 문턱, 적재 추적(v5), B to B(v6) | `reports/2026-11-26_horizon/`, `reports/2026-12-01_rho_threshold/`, `extensions_v6/` |
 >
-> **버전의 역할**
+> 시연 페이지(정책 2 × 2 결과와 한 시간 크레인 재생): `ui_v7/index.html`을 브라우저로 연다. 데이터는 `python tools/export_demo_v7.py --load 1.0`로 다시 만든다. `ui/`(Vercel 앱)는 이전 설계(P1~P4) 화면이다.
 >
-> | 버전 | 역할 | 바뀐 점 | 발표에서 | 실행 |
-> |---|---|---|---|---|
-> | **v4 (이 폴더)** | **공식 기준.** 본문의 모든 숫자 | 리로케이션 수를 데이터 비율에서 뽑음(적재 상태는 추적하지 않음) | 1-1 ~ 4-2, 예비 1~5 · 8~11 | `python tools/run_experiment.py ...` (위 재현 명령) |
-> | v5 (`extensions_v6/`, `--yard`) | 강건성 검증: 적재 상태를 추적해도 결론이 같은가 | 블록 40베이 × 10열 × 6단을 추적, 리로케이션 = 그 순간 위에 있는 박스 | 예비 6 (P4 − P1 −10.8 / −28.4 / −48.7분, v4 −12.8 / −27.2 / −50.2) | `extensions_v6/`에서 `--yard` |
-> | v6 (`extensions_v6/`, `--yard --b2b`) | 확장 실험: 곧 나갈 박스를 I/O 쪽 베이로 미리 옮기면(Bay to Bay) | 빈 시간의 크레인이 반출 · 적하 박스를 자기 I/O 쪽으로 이동, 모든 정책에 같은 규칙 | 예비 7 (트럭 체류 개선 유지, seed 10) | `extensions_v6/`에서 `--yard --b2b` |
+> **지표**
 >
-> 본문 표와 그림에는 v4 결과만 쓴다. v5 · v6 결과는 예비 슬라이드에만 따로 둔다.
+> - 트럭 체류 = 트럭의 마지막 반입·반출이 끝난 시각 − 블록 도착 시각 (`src/tarm/metrics.py`).
+> - 해측 정시성 위반 = 해측 작업 집기 시작이 마감보다 늦은 시간의 합(분/48h). 마감 초과 = 그 건수. 마감은 QC 허용치 · 양하 버퍼 가정값으로 계산하므로 정책 간 비교로만 읽는다.
+> - 규칙이 코드 어디에 있는지, 동시 사건 처리 순서: [`docs/code_map.md`](docs/code_map.md).
 >
-> `extensions_v6/`는 제출 zip에만 있는 폴더로, GitHub `v6` 브랜치의 코드와 보고서다. v5 적재 추적은 `--yard`, v6 B to B는 `--yard --b2b`로 켠다. 따로 설치해서 돌린다(`cd extensions_v6 && pip install -e ".[dev,analysis]"`, 설명은 `extensions_v6/docs/v5_yard.md`, `docs/v6_b2b.md`).
+> ---
 >
-> **용어와 지표**
->
-> - 트럭 체류 = 트럭의 마지막 반입·반출이 끝난 시각 − 블록 도착 시각. 측정 48시간 안에 도착한 트럭 방문이 대상이다(`src/tarm/metrics.py`).
-> - 정시성 위반 시간 = 해측 작업(양하·적하)의 집기 시작이 마감 b보다 늦은 시간의 합, 분/48시간(`sea_late_sum_min`). 발표의 해측 지표다.
-> - QC 정지(`qc_stop_min`)는 블록이 늦어 QC가 멈춘 시간이다. 이전 보고서들의 해측 지표였고, 정시성 위반과 상관이 0.99다. 시뮬레이터 동작 이름 "QC 정지 되먹임"은 이것을 가리킨다.
-> - 규칙이 코드 어디에 있는지, 동시 사건 처리 순서, 체류 계산 방법: [`docs/code_map.md`](docs/code_map.md).
->
-> **본실험 전체 재현 (발표 숫자)**: 아래 두 줄. 540회라 PC에 따라 몇 시간 걸린다. 결과 표·그림 입력은 `reports/2026-12-03_final/`에 이미 있다.
->
-> ```
-> python tools/run_experiment.py --policies P1 P3 P2L P2 P4L P4 --loads 0.75 0.9 1.0 --seeds 1-30 --out results/main30_late
-> python tools/analyze_final.py results/main30_late reports/2026-12-03_final
-> ```
->
-> 롤링 정책은 풀이 시간 한도(1초 개선 없으면 정지, 한도 10초)가 있어 PC 속도에 따라 일부 실행이 조금 달라질 수 있다. 차이는 신뢰구간 안이다.
->
-> **환경**: Python 3.10 이상, 의존성은 `pyproject.toml`(ortools, numpy, pandas, scipy, pyarrow, matplotlib, pytest). 새 가상환경에서 설치 → 테스트 60개 통과 → seed 1 실행 결과가 저장 기록과 소수점까지 같음을 2026-12-03에 확인했다. 제출 버전은 zip 안 `VERSION.txt`에 적힌 v4 브랜치 커밋이다.
->
-> 아래는 개발 기록이다. v1~v3 결과도 남아 있으므로, 최신 숫자는 위 표의 결과 폴더를 기준으로 본다. Codespaces 배지는 팀 저장소 권한이 있어야 열린다.
+> 아래는 이전 설계(v4, 게이트 사전정보를 포함한 P1~P4)의 안내다. 코드와 보고서는 그대로 남겨 두었다.
+
 
 야드 블록 1개(해측·육측 ARMG 2대)에서 **트윈 크레인이 해측 마감을 지키면서 리로케이션 작업 자체를 나눠 맡는 실시간(롤링) 계획**을 다루는 시뮬레이터와 계획 엔진이다(연구 초점 2026-11-17 합의). 게이트 사전 정보와 QC 계획은 입력으로 둔다.
 
